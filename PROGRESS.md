@@ -22,3 +22,4 @@
 
 - Ángel aprobó que KANTADO sea open source público bajo AGPL-3.0.
 - Añadido `LICENSE` con el texto completo de la GNU Affero General Public License v3.0 y mención en el README.
+- Ángel añadió que es importante que lleve el personal también: módulo Personal en el README con empleados, roles y PIN, turnos, fichaje de entrada/salida conforme al registro horario en España, vacaciones/ausencias, ventas por empleado y coste laboral por turno. Sin prometer nóminas completas en la primera fase.

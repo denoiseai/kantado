@@ -14,6 +14,7 @@ Que un restaurante pequeño tenga lo que tiene una cadena grande: el cliente pid
 4. **Pedidos online** (`apps/pedidos-web`): web propia sin comisiones, recoger o domicilio, pago online, entra solo en cocina.
 5. **Núcleo** (`packages/nucleo`): carta, precios, IVA, pedidos, inventario, escandallos, caja e informes.
 6. **Fiscal España** (`packages/fiscal-verifactu`): VERI*FACTU, registros, QR y remisión a la AEAT.
+7. **Personal** (`apps/personal`): empleados, roles y PIN, turnos, fichaje de entrada y salida conforme al registro horario en España, vacaciones y ausencias, ventas por empleado y coste laboral por turno. Sin nóminas completas en la primera fase.
 
 ## Base open source a evaluar
 
