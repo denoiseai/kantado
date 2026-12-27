@@ -20,13 +20,21 @@ Decisión de Ángel (2026-12-27): todo se hace web, con **Next.js**. Una sola ap
 
 **PWA instalable**: la misma web se instala como app en quiosco, tablet de cocina, TPV y móvil del camarero, sin tiendas de aplicaciones.
 
-**Local primero**: la app corre en el local del restaurante y vende sin internet. Quiosco, TPV y cocina no paran porque se caiga la red. La base de datos local manda en el servicio; lo online (pedidos web, informes fuera, remisión fiscal) sincroniza cuando vuelve la conexión, sin perder ni duplicar pedidos.
+**Nube principal, copia local en cada puesto**: la nube es el sistema principal. Cada puesto (quiosco, TPV, cocina, comandero) guarda copia local para vender e imprimir sin internet. Quiosco, TPV y cocina no paran porque se caiga la red. Al volver la conexión, sincroniza solo, sin perder ni duplicar pedidos.
+
+## Modelo: open source con nube de pago
+
+KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.
+
+## Hardware por unidad
+
+- **Impresoras**: módulo barato por estación, tipo Raspberry Pi Zero 2 W, como puente de la impresora térmica USB. Recibe la comanda por red local e imprime en cocina, barra o caja.
+- **Datáfono**: terminal certificado conectado por USB al TPV o a la Raspberry. KANTADO manda el importe y el terminal cobra la tarjeta. La seguridad del pago la pone el terminal certificado, no KANTADO.
 
 ### Por decidir
 
-- Base de datos: motor local y cómo sincroniza con la nube.
-- Impresoras térmicas: cómo imprime tickets y comandas desde la web (red local, USB o puente local).
-- Datáfono: proveedor y cómo se cobra con tarjeta en quiosco y TPV.
+- Base de datos: motor en nube, copia local en cada puesto y cómo sincronizan sin duplicar.
+- Datáfono: proveedor certificado concreto y su protocolo USB.
 
 ## Base open source a evaluar
 

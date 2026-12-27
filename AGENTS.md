@@ -7,7 +7,9 @@ Reglas para quien trabaje en este repositorio, persona o IA.
 3. Base open source: antes de usar código ajeno, licencia por escrito en el commit y compatibilidad con vender el producto. AGPL/GPL obligan a publicar cambios si se ofrece como servicio; tenerlo en cuenta antes, no después.
 4. España primero: IVA, alérgenos, ticket, VERI*FACTU y protección de datos desde el diseño, no como parche.
 5. Todo web con Next.js: una sola aplicación web, PWA instalable, con rutas por puesto (`/kiosko`, `/tpv`, `/cocina`, `/pedidos`, `/personal`, `/admin`). Nada de apps nativas separadas sin decisión expresa de Ángel.
-6. Funciona sin internet en el local: la app corre en el restaurante, base de datos local primero, y quiosco, TPV y cocina no pueden parar porque se caiga la red. Lo online sincroniza cuando vuelve, sin perder ni duplicar pedidos.
+6. Nube principal con copia local en cada puesto: la nube es el sistema principal y cada puesto guarda copia local para vender e imprimir sin internet. Quiosco, TPV y cocina no pueden parar porque se caiga la red. Al volver la conexión, sincroniza solo, sin perder ni duplicar pedidos.
+12. Modelo open source AGPL-3.0 con monetización por servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera local se lo monta; no cerrar el código ni meter funciones de pago ocultas en el repo.
+13. Hardware por unidad: módulo barato tipo Raspberry Pi Zero 2 W como puente de impresora térmica USB por estación. Datáfono siempre terminal certificado por USB al TPV o a la Raspberry: KANTADO manda el importe y el terminal cobra. Nunca procesar tarjetas nosotros.
 7. Dinero exacto: precios e IVA en céntimos enteros, nunca decimales flotantes. Cada cobro deja registro.
 8. Lenguaje llano en pantalla: el cliente y el camarero no tienen que aprender jerga.
 9. Tests antes de dar por hecho: carta, pedido, pago simulado, cocina, caja y fiscal. Decir qué se probó en local y qué falta ver en hardware real.

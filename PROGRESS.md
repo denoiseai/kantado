@@ -30,3 +30,11 @@
 - Una sola aplicación web Next.js, PWA instalable, rutas por puesto: `/kiosko`, `/tpv`, `/cocina`, `/pedidos`, `/personal`, `/admin`. Sin apps nativas separadas.
 - Local primero: corre en el restaurante, vende sin internet, base de datos local manda en el servicio y sincroniza cuando vuelve la conexión.
 - Por decidir: base de datos y sincronización, impresoras térmicas desde la web y datáfono/proveedor de pago con tarjeta.
+
+## 2026-12-27 — Nube principal, modelo y hardware por unidad
+
+- Ángel decidió: nube como principal, con copia local en cada puesto para vender e imprimir sin internet y sincronizar al volver la conexión.
+- Modelo: open source AGPL-3.0; monetización por nube alojada, soporte, instalación y actualizaciones. Quien quiera local se lo monta.
+- Hardware por unidad: Raspberry Pi Zero 2 W o módulo barato equivalente como puente de impresora térmica USB por estación.
+- Datáfono certificado por USB al TPV/Raspberry: KANTADO manda el importe y el terminal cobra la tarjeta.
+- Actualizados README y AGENTS con estas decisiones.
