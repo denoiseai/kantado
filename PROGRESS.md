@@ -122,3 +122,16 @@
 ## 2026-12-27 — La base de datos no se programa
 
 - Ángel: «No me gusta que la db de programe» y «Ese es el camino». Regla anotada en `docs/arquitectura.md`, README y AGENTS (regla 24): nada de lógica de negocio escondida en MongoDB; lógica en código visible con tests, Mongo solo guarda datos con índices y validación básica de forma. Prohibidas funciones guardadas, `$where`, triggers/change streams que decidan negocio y reglas en vistas/pipelines guardados.
+
+## 2026-12-27 — Arquitectura cerrada
+
+- Ángel: «Vale intenta cerrar lo que puedas». Cerradas en `docs/arquitectura.md` sección 19, con resumen en README y reglas 25-27 en AGENTS.
+- Auth/permisos: dueño/gerente correo y contraseña, empleado PIN personal por tenant/local, quiosco/recogida dispositivo emparejado sin persona; roles MVP, permisos por acción en servidor, sesión segura con tenant desde la sesión y cierre remoto.
+- Offline: cola IndexedDB por puesto, UUID idempotente único por tenant, reintentos, bandeja de conflictos y reglas escritas de cobro/anulación/fichaje/stock/carta.
+- Tiempo real: SSE primero para cocina/recogida/TPV, puesta al día por versión y sondeo de respaldo; WebSocket solo si hace falta.
+- Pagos: interfaz única con adaptadores de datáfono certificado USB y pasarela online con webhook firmado, efectivo/vales auditados y simuladores para MVP; sin proveedor cerrado ni tarjetas tocadas.
+- VERI*FACTU: módulo fiscal aislado en `packages/fiscal-verifactu`, cola en MongoDB, estados, reintentos y error visible; pendiente validación AEAT/certificado/gestoría.
+- Agente Raspberry: emparejamiento por código de un solo uso, canal saliente HTTPS/SSE, órdenes firmadas con UUID y caducidad, confirmación de impresión, sin internet por red local y actualización con vuelta atrás.
+- MCP de gerente: separado de desarrollo/QA, identidad por persona/tenant/local, consultar/proponer/cambiar, confirmación explícita y auditoría completa, límites en código.
+- Despliegue/operación: Docker Compose en VPS UE y mismo Compose en un ordenador/local, copias cifradas fuera del servidor con restauración probada, observabilidad barata y avisos de sincronización, fiscal, copia, agente y pago.
+- Pendiente de validación externa o elección de Ángel: proveedor VPS/correo/WhatsApp, datáfono certificado y protocolo USB, pasarela online y comisiones, VERI*FACTU validado, hardware real, restaurante real y precio por local.

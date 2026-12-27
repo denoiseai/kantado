@@ -191,7 +191,8 @@ Conclusión: la nube por local cuesta pocos euros o menos cuando hay varios rest
 - Proveedor VPS y de correo/WhatsApp concretos, con precio cerrado.
 - Datáfono certificado concreto y protocolo USB.
 - Pasarela de pago online y su comisión en España.
-- Detalle de la copia local del puesto en IndexedDB según navegador del quiosco (caché offline, no base principal).
+
+El resto de decisiones de arquitectura quedan cerradas en la sección 19: auth/PIN/sesiones, offline y conflictos, tiempo real SSE, adaptadores de pago, módulo VERI*FACTU aislado, protocolo del agente Raspberry, MCP de gerente y despliegue/copias/observabilidad.
 
 ## 17. MVP en un ordenador
 
@@ -247,3 +248,109 @@ Nada de esto bloquea empezar: en un ordenador corre Next.js con MongoDB local en
 
 - Medir visitas a web pública, demos empezadas, altas, pruebas activadas y restaurantes que pagan, por canal, con analítica respetuosa y consentimiento.
 - Nada de vender datos ni rastrear clientes de los restaurantes para captar. Los datos de cada tenant son suyos.
+
+## 19. Decisiones cerradas (2026-12-27)
+
+Ángel: «Vale intenta cerrar lo que puedas». Se cierran las decisiones de arquitectura que se pueden cerrar sin hardware, sin proveedor contratado y sin validación externa. Criterio: simple, barato, todo Mongo, lógica en código visible con tests, Next.js único, multitenant, nube nuestra open source AGPL y MVP en un solo ordenador. Lo que no se puede cerrar sin prueba real queda marcado al final, sin humo.
+
+### 19.1 Entrada, roles, PIN y sesiones
+
+- **Tres entradas, no una para todo**:
+  1. **Dueño/gerente**: correo y contraseña fuerte, con segundo factor opcional al principio y obligatorio para quien administre la nube nuestra. Entra a `/admin`, personal, informes, carta, precios y MCP de gerente.
+  2. **Empleado en puesto**: PIN personal de 4-6 dígitos por tenant/local, ligado a una persona, no PIN compartido de tienda. Sirve para TPV, comandero, cocina, fichaje y APPCC. Cada acción queda a su nombre.
+  3. **Quiosco y pantalla de recogida**: dispositivo emparejado al local con código de un solo uso; no tiene persona ni PIN de empleado. Solo puede pedir, pagar con datáfono y enseñar código de recogida. No ve caja, personal ni informes.
+- **Roles cerrados para el MVP**: `dueno`, `gerente`, `encargado`, `camarero`, `cocina`, `caja` y `quiosco`. Una persona puede tener rol distinto por local de la cadena. Permisos por acción en código del servidor (cobrar, anular, descontar, cambiar precio, tocar personal, ver informes), no solo ocultar botones.
+- **Sesión en servidor**: cookie segura `HttpOnly`, `Secure`, `SameSite=Lax`, caducidad corta en puesto (turno) y más larga en admin con cierre remoto. El `tenantId` y los `localId` permitidos salen **siempre de la sesión**, nunca de un parámetro que mande el navegador, el MCP o el agente.
+- **PIN con freno**: hash fuerte del PIN, límite de intentos, espera creciente y bloqueo temporal; cambio de PIN por gerente con registro. PIN nunca en texto plano ni en logs.
+- **Puesto robado o empleado que se va**: gerente cierra sesiones del puesto/persona al instante; el PIN deja de valer sin tocar a los demás.
+- Sin internet, el puesto usa la sesión y roles ya descargados para seguir vendiendo y fichando; al sincronizar, el servidor valida cada operación contra el rol que tenía la persona. Operación sin permiso no entra: queda visible al encargado, no se aplica en silencio.
+
+### 19.2 Offline: cola idempotente y conflictos
+
+- **Cola por puesto en IndexedDB**: cada operación nace con `uuid`, `tenantId`, `localId`, puesto, persona/rol, hora del puesto, tipo y datos. Se aplica en local al instante para no parar el servicio y queda `pendiente` hasta que el servidor confirma.
+- **Servidor idempotente**: índice único `{ tenantId: 1, uuid: 1 }` en operaciones. Subir dos veces la misma operación devuelve «ya estaba», no duplica pedido, cobro, fichaje ni temperatura.
+- **Orden y reintento**: la cola sube en orden por puesto, con reintento y espera creciente. Una operación rechazada por regla de negocio no bloquea las siguientes para siempre: queda en bandeja de conflictos del encargado con causa en llano.
+- **Lo que baja lleva versión**: carta, precios, personal, mesas y estaciones bajan con `version` y hora. Si el puesto tenía cambios sin subir, no se pisan en silencio.
+- **Conflictos con regla escrita**, decididos en código y probados:
+  - Cobro ya hecho manda: precio nuevo no reescribe un ticket cobrado.
+  - Anulación auditada manda sobre pedido abierto; pedido ya servido no se anula sin encargado.
+  - Fichaje guarda hora real del puesto aunque suba tarde; corrección posterior con motivo.
+  - Stock se recalcula al sincronizar; diferencia se enseña como merma/descuadre, no se ajusta escondida.
+  - Dos puestos venden el último plato sin internet: ambos pedidos valen, stock queda negativo visible y cocina decide; no se pierde una venta cobrada por un contador.
+  - Carta/precios: gana la última versión confirmada por gerente; el puesto sin sincronizar vende con la carta que tenía y el ticket guarda qué precio cobró.
+- **Estado visible**: «en línea», «sin internet, vendiendo en local, N por subir», «N conflictos por revisar». Nada de fingir que todo va bien.
+
+### 19.3 Tiempo real de cocina: SSE primero
+
+- **Decisión: Server-Sent Events (SSE)** del servidor a cocina, recogida, TPV y comandero. Es más simple y barato que WebSocket para nuestro caso, porque el servidor avisa y el puesto responde por API normal. WebSocket solo si un día hace falta ida y vuelta constante.
+- Eventos por tenant/local y estación: pedido nuevo, cambio de estado, listo, anulado, estación sin gente y aviso de sincronización. Cada evento lleva `uuid` y versión; si un puesto pierde eventos, al reconectar pide «desde la última versión» y se pone al día. Sondeo corto de respaldo si SSE cae, con aviso visible.
+- En un ordenador y sin internet, el mismo mecanismo corre en local; cocina no depende de la nube para ver comandas del propio local.
+- Los change streams de MongoDB, si se usan, solo avisan de que algo cambió; quien decide el evento y el permiso es el código del servidor. La base no se programa.
+
+### 19.4 Pagos: adaptadores, sin proveedor cerrado
+
+- **Interfaz única de pago en código**: `crearCobro`, `confirmar`, `anular`, `devolver` y `estado`, con importe en céntimos, referencia del pedido y resultado auditado. Detrás, adaptadores intercambiables; cambiar de proveedor no toca quiosco, TPV ni cocina.
+- **Datáfono USB**: adaptador por terminal certificado. KANTADO manda importe y referencia por el agente local; el terminal cobra y devuelve aprobado/rechazado. Nunca vemos, guardamos ni tocamos la tarjeta. Sin internet, el datáfono decide según su contrato con el banco; KANTADO registra el resultado que devuelva.
+- **Pago online**: pasarela certificada con página alojada o elementos del proveedor; webhook firmado confirma el cobro y es idempotente por referencia. Pedido online no entra a cocina como pagado hasta confirmación del proveedor, salvo recogida con pago en local marcada como tal.
+- **Efectivo y otros**: efectivo con arqueo, vale, invitación y cuenta de empresa como métodos registrados con permiso y auditoría. Devolución solo con rol encargado o superior y motivo.
+- **Simuladores para MVP**: datáfono simulado y pasarela simulada que aprueban, rechazan y tardan, para probar quiosco/TPV/cocina en un ordenador sin dinero real.
+- Pendiente de elección de Ángel con prueba real: proveedor de datáfono certificado y su protocolo USB, pasarela online y comisiones en España. Sin eso no se promete pago real.
+
+### 19.5 VERI*FACTU: módulo aislado, pendiente de validación
+
+- **Módulo fiscal aislado** en `packages/fiscal-verifactu`: recibe el ticket ya cerrado desde el núcleo y produce registro, QR y remisión; no decide precios, IVA ni cobros. Si la norma cambia, se toca el módulo, no todo KANTADO.
+- Cada registro fiscal nace una vez, con UUID, hash/encadenado que exija la norma, estado (`pendiente`, `enviado`, `aceptado`, `error`) y reintentos por cola en MongoDB. Error fiscal visible al gerente con causa y botón de reintentar; nunca en silencio.
+- Ticket y factura guardan copia de lo emitido: reimprimir no crea otro registro fiscal.
+- **No se promete VERI*FACTU en producción** hasta validarlo contra la AEAT/entorno de pruebas, certificado del restaurante y gestoría. TicketBAI y otros territorios, adaptador fiscal aparte si hace falta, no parche en el núcleo.
+
+### 19.6 Agente Raspberry: protocolo firmado
+
+- **Agente ligero** en Raspberry Pi Zero 2 W o equivalente, uno por estación: impresora térmica USB y, si toca, datáfono USB. En MVP, agente simulado en el mismo ordenador que imprime en pantalla/PDF.
+- **Emparejamiento**: el gerente crea la estación en KANTADO y mete en la Raspberry un código de un solo uso; el agente genera su clave, queda ligado a tenant/local/estación y el código muere. Sin emparejar, no imprime ni cobra.
+- **Canal**: HTTPS para órdenes y SSE/WebSocket saliente del agente para recibir trabajo, siempre iniciado por el agente; nada de abrir puertos en el restaurante. Cada orden lleva `uuid`, caducidad corta y firma del servidor; el agente confirma `impreso`, `error` o `sin papel` con el mismo `uuid`. Reintentar no imprime dos veces la misma comanda salvo reimpresión pedida por una persona y registrada.
+- **Sin internet**: el agente sigue recibiendo de los puestos por red local con órdenes firmadas por el servidor local/puesto autorizado y cola propia; al volver, confirma lo hecho. Si una impresora falla, aviso en TPV/cocina y reimpresión en otra estación.
+- **Actualización**: imagen/paquete versionado, actualización en hora sin servicio, vuelta atrás si el agente no arranca y estado visible en admin. Clave de agente revocable por gerente si se pierde la Raspberry.
+
+### 19.7 MCP de gerente: permisos, auditoría y confirmación
+
+- **MCP de gerente separado** del MCP de desarrollo/QA: herramientas distintas, credenciales distintas y ningún acceso a código, servidor ni otros tenants.
+- **Identidad real**: cada conexión MCP actúa como una persona concreta de un tenant, con sus locales y rol. El `tenantId` sale de esa identidad, nunca de lo que pida el modelo en lenguaje natural.
+- **Tres niveles de herramienta**:
+  1. **Consultar** (ventas, quién falta, stock, estado): libre para el rol, con registro de consulta sensible.
+  2. **Proponer** (carta desde foto, cuadro, compra sugerida): crea borrador; no aplica nada hasta confirmación humana.
+  3. **Cambiar** (precios, carta publicada, personal, dinero, fiscal): exige confirmación explícita del gerente enseñando antes qué cambia, valor anterior y valor nuevo. Sin confirmación, no se ejecuta.
+- **Auditoría completa**: quién lo pidió, desde dónde, cuándo, herramienta, datos de entrada resumidos sin secretos, valor anterior, valor nuevo y resultado. Sin registro no hay cambio. La auditoría no se edita ni se borra desde el MCP.
+- **Límites duros en código**, no en el prompt: el MCP no puede saltarse permisos, tenant, confirmación ni reglas de dinero/stock/fiscal aunque el modelo lo pida muy convencido. Herramientas de borrado masivo y de pago no existen en el MCP de gerente.
+- Onboarding por Muse usa las mismas reglas: borrador, revisión plato a plato y confirmación del dueño antes de activar.
+
+### 19.8 Despliegue, copias, observabilidad y avisos
+
+- **Despliegue**: Docker Compose en VPS UE para la nube nuestra y el mismo Compose en local. Servicios: Next.js, MongoDB replica set, proxy HTTPS con certificados automáticos y cola dentro del proceso al principio. Imagen versionada; despliegue fuera de horas de servicio, copia previa y vuelta atrás a la versión anterior si la salud falla.
+- **Un ordenador ahora**: el mismo Compose en local, un tenant, un local, agente y pagos simulados. Nada de Kubernetes, Redis ni microservicios hasta que las métricas lo pidan.
+- **Copias**: diaria automática de MongoDB y archivos, cifrada y fuera del servidor, retención mínima 30 días, copia antes de actualizar/migrar y **restauración probada** periódica en servidor vacío. Aviso visible si una copia falla o lleva días sin hacerse.
+- **Observabilidad barata**: registro estructurado sin datos personales innecesarios, métricas básicas (peticiones, errores, cola, sincronización por local, agentes vivos, copias) y panel de salud en llano para gerente y para nosotros. Sin herramienta cara al principio; logs y métricas del propio Compose y aviso externo simple.
+- **Avisos que importan**: local sin sincronizar en hora de servicio, cola fiscal atascada, copia fallida, agente/impresora caída, errores repetidos de pago y disco casi lleno. Aviso a nosotros y resumen al gerente; nada de ruido por cada cosa menor.
+- **Seguridad operativa**: secretos fuera del repo, claves por agente e integración revocables, dependencias revisadas, CI gratuita en cada cambio y actualización de seguridad sin esperar a la siguiente función.
+
+### 19.9 Cerrado y pendiente
+
+**Cerrado**
+
+- Entrada dueño/gerente con correo y contraseña; empleado con PIN personal por tenant/local; quiosco/recogida como dispositivo emparejado sin persona. Roles MVP y permisos por acción en servidor. Sesión segura con tenant desde la sesión y cierre remoto.
+- Offline con cola IndexedDB por puesto, UUID idempotente único por tenant, reintentos, bandeja de conflictos y reglas de conflicto escritas.
+- Tiempo real SSE primero, con puesta al día por versión y sondeo de respaldo; WebSocket solo si hace falta.
+- Pagos por adaptadores: datáfono certificado USB, pasarela online con webhook firmado, efectivo/vales auditados y simuladores para MVP. Sin proveedor cerrado.
+- VERI*FACTU como módulo fiscal aislado con cola, estados, reintentos y error visible.
+- Agente Raspberry emparejado por código de un solo uso, canal saliente HTTPS/SSE, órdenes firmadas con UUID y caducidad, confirmación de impresión y actualización con vuelta atrás.
+- MCP de gerente separado, identidad por persona/tenant/local, consultar/proponer/cambiar, confirmación explícita y auditoría completa, con límites en código.
+- Despliegue Docker Compose en VPS UE y mismo Compose en local/un ordenador, copias cifradas con restauración probada, observabilidad barata y avisos de sincronización, fiscal, copia, agente y pago.
+
+**Pendiente de validación externa o elección de Ángel**
+
+- Proveedor VPS, correo y WhatsApp concretos, con precio cerrado y contrato.
+- Datáfono certificado concreto, protocolo USB real y contrato con banco/proveedor.
+- Pasarela de pago online, comisiones y condiciones en España.
+- VERI*FACTU validado contra AEAT/entorno de pruebas, certificado del restaurante y gestoría; TicketBAI si se vende donde aplique.
+- Hardware real probado: Raspberry, impresora térmica, quiosco/tablet y datáfono en un restaurante de verdad.
+- Precio llano por local publicado, cuando coste real y primer restaurante lo validen.
+- Restaurante real probando el servicio completo antes de prometer producción.

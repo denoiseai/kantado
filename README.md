@@ -170,6 +170,8 @@ Especificación completa en [`docs/arquitectura.md`](docs/arquitectura.md). Resu
 - **Observabilidad y seguridad**: estado por local, alertas de sincronización/cola/copia, RGPD, roles y auditoría también por MCP.
 - **Coste de nube por local**: pocos euros o menos con varios restaurantes en el mismo VPS; precio llano por local, sin peaje por pantalla ni por pedido propio.
 
+**Arquitectura cerrada** (detalle en `docs/arquitectura.md`, sección 19): dueño/gerente con correo y contraseña, empleado con PIN personal por tenant/local y quiosco como dispositivo emparejado; sesión segura con tenant desde la sesión; offline con cola UUID idempotente y reglas de conflicto; tiempo real SSE para cocina/recogida; pagos por adaptadores sin proveedor cerrado, con simuladores para el MVP; VERI*FACTU como módulo fiscal aislado pendiente de validación; agente Raspberry emparejado con órdenes firmadas; MCP de gerente con consultar/proponer/cambiar, confirmación y auditoría; despliegue Docker Compose en VPS UE o en un ordenador, copias cifradas con restauración probada y avisos de sincronización, fiscal, copia, agente y pago.
+
 El MVP no espera a la nube: en un ordenador corre todo con un tenant, agente y datáfono simulados.
 
 **Captación**: la nube la publicamos nosotros para coger clientes. Web pública KANTADO, demo tocable con restaurante ficticio, alta y prueba en línea, planes llanos por local sin peaje por pantalla ni por pedido propio, onboarding por Muse y soporte en español. Sin prometer precios cerrados aún: el precio por local se publica cuando el coste real y un restaurante real lo validen.
@@ -185,9 +187,13 @@ KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nub
 
 ### Por decidir
 
+Solo lo que necesita validación externa o elección de Ángel con prueba real:
+
 - Proveedor VPS, correo y WhatsApp concretos, con precio cerrado.
 - Datáfono: proveedor certificado concreto y su protocolo USB.
 - Pasarela de pago online y su comisión en España.
+- VERI*FACTU validado contra AEAT, certificado del restaurante y gestoría.
+- Hardware real y restaurante real probando antes de prometer producción; precio por local cuando el coste real lo valide.
 
 ## Base open source a evaluar
 
