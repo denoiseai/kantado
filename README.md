@@ -6,6 +6,14 @@ Software de restaurante tipo cadena de comida rápida, hecho sobre base open sou
 
 Que un restaurante pequeño tenga lo que tiene una cadena grande: el cliente pide y paga solo, la cocina ve la comanda al instante, el empleado cobra sin fricción y el dueño sabe qué vende, qué gasta y qué le queda.
 
+## Demo y simulador 3D
+
+Demo pública: **https://kantado.vercel.app/demo-3d**
+
+Simulador 3D tipo videojuego para probar el software antes de abrir: clientes y grupos piden, cocina trabaja por estaciones, el montador TPV monta bandejas desde carriles etiquetados, sala come y se limpia, stock baja y se repone, y el panel enseña ventas de sesión, entregados, espera, cuellos de botella y **rentabilidad con sueldos, ingredientes, mermas, comisiones, alquiler y energía** con supuestos editables. Crea pedidos reales en un tenant simulación aislado y descarga registro MD/CSV/JSON.
+
+Detalle, plano, cómo probar y límites honestos: [`docs/simulador-3d.md`](docs/simulador-3d.md).
+
 ## Tecnología: todo web con Next.js
 
 Decisión de Ángel (2026-12-27): todo se hace web, con **Next.js**. Una sola aplicación web, no una app distinta por puesto. Cada puesto es una ruta/pantalla de la misma app, con su rol y su PIN:

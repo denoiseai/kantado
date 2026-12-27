@@ -338,3 +338,5 @@
 - Supuestos visibles y editables en panel (IVA, personas, coste empresa, fijos/hora, mermas, comisiones, horas/día y coste receta por producto); etiquetados como supuestos, no datos reales.
 - Log MD/JSON y copiar resumen incluyen rentabilidad y supuestos.
 - Probado local: 47 tests, typecheck y build verdes. Pendiente al escribir: GitHub, Vercel y verificación pública.
+
+- Documentación GitHub: README enlaza demo y nuevo `docs/simulador-3d.md` con simulador, tenant real, rentabilidad, plano, log, cómo probar y límites honestos.
