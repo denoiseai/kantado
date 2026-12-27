@@ -303,3 +303,63 @@ export function fullestBin(bins: DemoBins): { id: DemoBinId; level: number } {
 export function emptyBin(bins: DemoBins, id: DemoBinId): void {
   bins[id] = 0;
 }
+
+export type DemoLaneId = "hamburguesas" | "ensalada" | "patatas" | "croquetas";
+export const LANE_LABELS: Record<DemoLaneId, string> = {
+  hamburguesas: "Hamburguesas",
+  ensalada: "Ensalada",
+  patatas: "Patatas",
+  croquetas: "Croquetas",
+};
+export const LANE_CAPACITY = 6;
+
+export type DemoOrderBox = {
+  id: string;
+  label: string;
+  lane: DemoLaneId;
+  station: DemoStation;
+  /** Posición de esta caja dentro del pedido: 1/2, 2/2... */
+  position: number;
+  total: number;
+  /** Si viene de un menú, posición del menú: Menú 1/2, Menú 2/2. */
+  menuPosition?: number;
+  menuTotal?: number;
+  modifications: string;
+};
+
+/**
+ * Cajas etiquetadas de un pedido. Cada producto que sale de cocina lleva su
+ * caja con código, producto, modificaciones y posición. La bebida no lleva
+ * caja: se la pone el cliente en autoservicio.
+ */
+export function createOrderBoxes(order: DemoOrder, allergy = false): DemoOrderBox[] {
+  const menus = order.items.filter((item) => item.id.startsWith("menu-"));
+  const boxes: Omit<DemoOrderBox, "position" | "total">[] = [];
+  let menuIndex = 0;
+  for (const item of order.items) {
+    if (item.station === "bebidas") continue;
+    const isMenu = item.id.startsWith("menu-");
+    if (isMenu) menuIndex += 1;
+    const menuFields = isMenu ? { menuPosition: menuIndex, menuTotal: menus.length } : {};
+    const modifications = allergy && item.id.includes("hamburguesa") ? "ALERGIA · sin queso" : "Sin cambios";
+    if (item.id === "menu-hamburguesa" || item.id === "hamburguesa") {
+      boxes.push({ id: `${order.code}-h${boxes.length}`, label: "Hamburguesa", lane: "hamburguesas", station: "montaje", modifications, ...menuFields });
+      if (item.id === "menu-hamburguesa") {
+        boxes.push({ id: `${order.code}-p${boxes.length}`, label: "Patatas del menú", lane: "patatas", station: "fritos", modifications: "Sin cambios", ...menuFields });
+      }
+    } else if (item.id === "menu-ensalada") {
+      boxes.push({ id: `${order.code}-e${boxes.length}`, label: "Ensalada", lane: "ensalada", station: "montaje", modifications: "Sin cambios", ...menuFields });
+      boxes.push({ id: `${order.code}-p${boxes.length}`, label: "Patatas del menú", lane: "patatas", station: "fritos", modifications: "Sin cambios", ...menuFields });
+    } else if (item.id === "patatas") {
+      boxes.push({ id: `${order.code}-p${boxes.length}`, label: "Patatas", lane: "patatas", station: "fritos", modifications: "Sin cambios" });
+    } else if (item.id === "croquetas") {
+      boxes.push({ id: `${order.code}-c${boxes.length}`, label: "Croquetas", lane: "croquetas", station: "fritos", modifications: "Sin cambios" });
+    }
+  }
+  return boxes.map((box, index) => ({ ...box, position: index + 1, total: boxes.length }));
+}
+
+export function boxLabelText(orderCode: string, box: DemoOrderBox): string {
+  const menu = box.menuPosition ? ` · Menú ${box.menuPosition}/${box.menuTotal}` : "";
+  return `${orderCode} · ${box.label}${menu} · ${box.position}/${box.total} · ${box.modifications}`;
+}

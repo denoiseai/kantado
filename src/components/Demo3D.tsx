@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import {
-  ASSEMBLY_SECONDS, BIN_LABELS, DRINK_FILL_SECONDS, addKitchenWaste, addTrayWaste,
-  consumeSupplies, createDemoBins, createDemoSupplies, createGroupOrder, emptyBin,
+  ASSEMBLY_SECONDS, BIN_LABELS, DRINK_FILL_SECONDS, LANE_CAPACITY, LANE_LABELS,
+  addKitchenWaste, addTrayWaste, boxLabelText, consumeSupplies, createDemoBins,
+  createDemoSupplies, createGroupOrder, createOrderBoxes, emptyBin,
   formatClock, formatEuro, fullestBin, lowSupplies, missingSupplies, orderStatusLabel,
   receiveSupplierDelivery, restockSupply, stationLabel, supplyById, taskConsumption,
-  warehouseLow, type DemoBinId, type DemoBins, type DemoOrder, type DemoStation,
+  warehouseLow, type DemoBinId, type DemoBins, type DemoLaneId, type DemoOrder,
+  type DemoOrderBox, type DemoStation,
   type DemoSupply, type DemoSupplyId,
 } from "@/lib/demo3d";
 
@@ -18,6 +20,7 @@ type KitchenTask = { station: DemoStation; label: string; total: number; remaini
 type PanelOrder = {
   code: string; detail: string; totalCents: number; status: OrderStatus; progress: number;
   remaining: number; tasks: { station: DemoStation; label: string; remaining: number; state: TaskState }[];
+  boxes: string[];
 };
 type PanelState = {
   salesCents: number; served: number; active: number; averageSeconds: number;
@@ -26,6 +29,7 @@ type PanelState = {
   supplies: { id: DemoSupplyId; label: string; station: number; warehouse: number; low: boolean }[];
   bins: DemoBins; tablesDirty: number; wasteKg: number; cleaner: string;
   temps: string; oilQuality: number; cashCents: number; cardCents: number; incident: string;
+  lanes: { id: DemoLaneId; label: string; count: number; capacity: number }[];
 };
 
 type Person = ReturnType<typeof makePerson>;
@@ -45,6 +49,7 @@ type Actor = Person & {
   timer: number;
   bornAt: number;
   order?: DemoOrder;
+  boxes: (DemoOrderBox & { state: "cocina" | "carril" | "bandeja" })[];
   tasks: KitchenTask[];
   status: OrderStatus;
   assemblyRemaining: number;
@@ -71,6 +76,7 @@ type Worker = Person & {
   tableIndex?: number;
   job?: string;
   breakAt: number;
+  assemblyTaken: number;
 };
 
 const COLORS = [0x2563eb, 0xdc2626, 0x16a34a, 0x9333ea, 0xea580c, 0x0891b2, 0xdb2777, 0x65a30d];
@@ -113,6 +119,7 @@ function setLabel(sprite: THREE.Sprite, text: string, background: string, foregr
   const fresh = textSprite(text, 0.62, background, foreground);
   sprite.material.map?.dispose();
   sprite.material.map = fresh.material.map;
+  fresh.material.dispose();
   sprite.material.needsUpdate = true;
   sprite.visible = true;
 }
@@ -337,6 +344,7 @@ export default function Demo3D() {
     supplies: createDemoSupplies().map((supply) => ({ id: supply.id, label: supply.label, station: supply.station, warehouse: supply.warehouse, low: false })),
     bins: createDemoBins(), tablesDirty: 0, wasteKg: 0, cleaner: "En sala",
     temps: "Nevera 3°C · Congelador -18°C · APPCC al día", oilQuality: 100, cashCents: 0, cardCents: 0, incident: "Sin incidencias",
+    lanes: (Object.keys(LANE_LABELS) as DemoLaneId[]).map((id) => ({ id, label: LANE_LABELS[id], count: 0, capacity: LANE_CAPACITY })),
   });
   const controlsRef = useRef({ paused, speed, cameraMode, spawn: () => {} });
   controlsRef.current.paused = paused;
@@ -420,6 +428,61 @@ export default function Demo3D() {
       tray.visible = false; scene.add(tray); return tray;
     });
 
+    // Dispensador con carriles entre cocina y pedidos TPV
+    const LANE_X: Record<DemoLaneId, number> = { hamburguesas: 0.85, ensalada: 1.85, patatas: 2.85, croquetas: 3.85 };
+    const laneQueues: Record<DemoLaneId, { actor: Actor; box: Actor["boxes"][number] }[]> = {
+      hamburguesas: [], ensalada: [], patatas: [], croquetas: [],
+    };
+    {
+      box(scene, [4.35, 0.16, 2.15], [2.35, 1.02, -4.35], 0x334155);
+      box(scene, [4.35, 0.85, 0.14], [2.35, 0.55, -3.35], 0x475569);
+      (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
+        const x = LANE_X[lane];
+        const rail = box(scene, [0.78, 0.07, 1.95], [x, 1.18, -4.35], 0x94a3b8);
+        rail.rotation.x = 0.07;
+        [-0.42, 0.42].forEach((dx) => {
+          const guide = box(scene, [0.05, 0.34, 1.95], [x + dx, 1.34, -4.35], 0xe2e8f0);
+          guide.rotation.x = 0.07;
+        });
+        for (let i = 0; i < 6; i++) {
+          const roller = cylinder(scene, 0.045, 0.72, [x, 1.24 - i * 0.018, -5.15 + i * 0.32], 0xcbd5e1);
+          roller.rotation.z = Math.PI / 2;
+        }
+        const sign = textSprite(LANE_LABELS[lane].toUpperCase(), 0.58, lane === "hamburguesas" ? "#991b1b" : lane === "ensalada" ? "#166534" : "#ea580c");
+        sign.position.set(x, 2.02, -3.55); scene.add(sign);
+      });
+      const dispenserSign = textSprite("DISPENSADOR · CARRILES", 0.92, "#21160a", "#fbbf24");
+      dispenserSign.position.set(2.35, 2.48, -4.35); scene.add(dispenserSign);
+    }
+    const laneBoxMeshes: Record<DemoLaneId, { group: THREE.Group; label: THREE.Sprite }[]> = {
+      hamburguesas: [], ensalada: [], patatas: [], croquetas: [],
+    };
+    (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
+      for (let i = 0; i < LANE_CAPACITY; i++) {
+        const group = new THREE.Group();
+        const color = lane === "hamburguesas" ? 0xf59e0b : lane === "ensalada" ? 0x86efac : lane === "patatas" ? 0xdc2626 : 0xd6a35c;
+        box(group, [0.58, 0.3, 0.44], [0, 0, 0], color);
+        box(group, [0.5, 0.2, 0.03], [0, 0.01, 0.24], 0xffffff);
+        const label = textSprite("", 0.46, "#ffffff", "#21160a");
+        label.position.set(0, 0.42, 0.1); group.add(label);
+        group.position.set(LANE_X[lane], 1.42 - i * 0.025, -3.72 - i * 0.34);
+        group.visible = false; scene.add(group);
+        laneBoxMeshes[lane].push({ group, label });
+      }
+    });
+    const refreshLaneVisuals = () => {
+      (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
+        laneBoxMeshes[lane].forEach((mesh, index) => {
+          const entry = laneQueues[lane][index];
+          mesh.group.visible = Boolean(entry);
+          if (entry) {
+            const text = `${entry.actor.order!.code} ${entry.box.position}/${entry.box.total}`;
+            setLabel(mesh.label, text, entry.actor.allergy ? "#7c3aed" : "#ffffff", entry.actor.allergy ? "#ffffff" : "#21160a");
+          }
+        });
+      });
+    };
+
     const workerDefs: { role: Worker["role"]; name: string; home: THREE.Vector3; color: number }[] = [
       { role: "parrilla", name: "Parrilla", home: new THREE.Vector3(STATION_X.parrilla, 0, -5.5), color: 0x991b1b },
       { role: "montaje", name: "Montaje hamburguesas", home: new THREE.Vector3(STATION_X.montaje, 0, -5.5), color: 0xdc2626 },
@@ -432,7 +495,7 @@ export default function Demo3D() {
       person.group.position.copy(def.home);
       setLabel(person.label, def.name, "#ffffff", "#21160a");
       scene.add(person.group);
-      return { ...person, ...def, path: [], state: def.role === "caja" ? "caja" : "libre", timer: 0, idleTimer: 20 + Math.random() * 30, idleFlip: false, breakAt: 1500 + Math.random() * 1800 };
+      return { ...person, ...def, path: [], state: def.role === "caja" ? "caja" : "libre", timer: 0, idleTimer: 20 + Math.random() * 30, idleFlip: false, breakAt: 1500 + Math.random() * 1800, assemblyTaken: 0 };
     });
     const cashier = workers[3];
     const cleaner = workers[4];
@@ -541,7 +604,7 @@ export default function Demo3D() {
         payment: online ? "online" : Math.random() < 0.32 ? "efectivo" : "tarjeta",
         waitingSeated: false,
         phase: online ? "recoge" : "entra", path: [], timer: 0, bornAt: elapsed,
-        tasks: [], status: "pidiendo", assemblyRemaining: ASSEMBLY_SECONDS,
+        boxes: [], tasks: [], status: "pidiendo", assemblyRemaining: ASSEMBLY_SECONDS,
         waitSpot: WAIT_SPOTS[(sequence - 1) % WAIT_SPOTS.length].clone(),
         eatAtTable: !online && Math.random() < 0.88,
       };
@@ -647,7 +710,7 @@ export default function Demo3D() {
         ctx.fillStyle = "#fca5a5"; ctx.fillText(`PARRILLA ${countStation("parrilla")}`, 36, 108);
         ctx.fillStyle = "#fda4af"; ctx.fillText(`MONTAJE ${countStation("montaje")}`, 290, 108);
         ctx.fillStyle = "#fdba74"; ctx.fillText(`FRITOS ${countStation("fritos")}`, 540, 108);
-        ctx.fillStyle = "#93c5fd"; ctx.fillText(`TPV ${cashier.state === "caja" ? "en caja" : "entregando"}`, 760, 108);
+        ctx.fillStyle = "#93c5fd"; ctx.fillText(`TPV ${cashier.state === "caja" ? "en caja" : cashier.state === "montaBandeja" ? "monta bandeja" : "entregando"}`, 760, 108);
         const rows = active.filter((a) => a.status !== "listo").slice(0, 4);
         if (!rows.length) {
           ctx.fillStyle = "#9ca3af"; ctx.font = "700 44px system-ui"; ctx.textAlign = "center";
@@ -660,7 +723,8 @@ export default function Demo3D() {
           ctx.fillStyle = "#ffffff"; ctx.font = "900 52px system-ui"; ctx.textAlign = "left";
           ctx.fillText(actor.order!.code, 52, y + 64);
           ctx.font = "600 30px system-ui"; ctx.fillStyle = "#d1d5db";
-          const detail = `${actor.channel === "online" ? "ONLINE " : ""}${actor.partySize > 1 ? `Grupo ${actor.partySize} · ` : ""}${actor.allergy ? "ALERGIA · " : ""}${actor.order!.items.map((item) => item.name.replace(" autoservicio", "")).join(" + ")}`;
+          const boxesInLane = actor.boxes.filter((box) => box.state === "carril").length;
+          const detail = `${actor.channel === "online" ? "ONLINE " : ""}${actor.partySize > 1 ? `Grupo ${actor.partySize} · ` : ""}${actor.allergy ? "ALERGIA · " : ""}cajas ${boxesInLane}/${actor.boxes.length} en carriles · ${actor.order!.items.map((item) => item.name.replace(" autoservicio", "")).join(" + ")}`;
           ctx.fillText(detail.slice(0, 34), 300, y + 42);
           ctx.font = "800 30px system-ui";
           let x = 300;
@@ -736,6 +800,8 @@ export default function Demo3D() {
 
     const placeOrder = (actor: Actor) => {
       actor.order = createGroupOrder(actor.id, actor.partySize);
+      actor.boxes = createOrderBoxes(actor.order, actor.allergy).map((box) => ({ ...box, state: "cocina" as const }));
+      actor.assemblyRemaining = 18 + actor.boxes.length * 9;
       actor.tasks = actor.order.tasks.map((task) => {
         const seconds = task.seconds + (actor.allergy && task.station === "montaje" ? 45 : 0);
         return { ...task, label: actor.allergy && task.station === "montaje" ? `${task.label} · ALERGIA sin queso` : task.label, total: seconds, remaining: seconds, state: "cola" as TaskState };
@@ -909,9 +975,7 @@ export default function Demo3D() {
           if (worker.state === "libre") {
             const nextActor = actors.find((a) => a.tasks.some((t) => t.station === station && t.state === "cola")
               && (station !== "montaje" || !a.tasks.some((t) => t.station === "parrilla" && t.state !== "hecha")));
-            const assemblyActor = station === "montaje"
-              ? actors.find((a) => a.status === "cocinando" && a.tasks.every((t) => t.state === "hecha"))
-              : undefined;
+            const assemblyActor = undefined;
             const nextTask = nextActor?.tasks.find((t) => t.station === station && t.state === "cola");
             const missing = nextTask ? missingSupplies(supplies, taskConsumption({ ...nextTask, seconds: nextTask.total })) : [];
             const lowHere = lowSupplies(supplies).filter((supply) => supply.place === station && supply.warehouse > 0);
@@ -935,11 +999,6 @@ export default function Demo3D() {
                 supplierTimer = Math.min(supplierTimer, 25);
                 event = `Sin ${supply.label.toLowerCase()} ni en almacén: proveedor avisado, ${stationLabel(station)} espera`;
               }
-            } else if (assemblyActor) {
-              worker.actor = assemblyActor; worker.state = "aMontaje";
-              assemblyActor.status = "montando";
-              setPath(worker, [v(ASSEMBLY.x, -5.5)]);
-              event = `Montando bandeja ${assemblyActor.order?.code}`;
             } else if (nextActor) {
               worker.actor = nextActor;
               worker.task = nextActor.tasks.find((t) => t.station === station && t.state === "cola");
@@ -978,9 +1037,16 @@ export default function Demo3D() {
                 event = `Merma en ${stationLabel(station).toLowerCase()}: producto caído a cubo orgánico · mermas ${wasteKg.toFixed(2).replace(".", ",")} kg`;
               }
               worker.carry.visible = true;
-              worker.state = "aMontajeDejar";
-              setPath(worker, [v(ASSEMBLY.x - 0.55, -5.5)]);
-              event = `${stationLabel(station)} termina ${worker.actor.order?.code} y lo lleva a montaje`;
+              if (station === "parrilla") {
+                worker.state = "aMontajeDejar";
+                setPath(worker, [v(STATION_X.montaje - 0.55, -5.5)]);
+                event = `Parrilla termina la carne ${worker.actor.order?.code} y la lleva a montaje`;
+              } else {
+                worker.state = "aDispensador";
+                const firstBox = worker.actor.boxes.find((box) => box.station === station && box.state === "cocina");
+                setPath(worker, [v(firstBox ? LANE_X[firstBox.lane] : 2.35, -5.5)]);
+                event = `${stationLabel(station)} deja cajas etiquetadas ${worker.actor.order?.code} en el dispensador`;
+              }
             }
           } else if (worker.state === "aMontajeDejar" && atPathEnd(worker)) {
             worker.timer += dt;
@@ -988,24 +1054,31 @@ export default function Demo3D() {
               worker.timer = 0; worker.carry.visible = false;
               worker.actor = undefined; worker.task = undefined; worker.state = "libre";
             }
-          } else if (worker.state === "aMontaje" && atPathEnd(worker)) {
-            worker.state = "montando"; worker.group.rotation.y = 0;
-          } else if (worker.state === "montando" && worker.actor) {
-            worker.group.rotation.y = 0;
-            worker.actor.assemblyRemaining -= dt;
-            if (worker.actor.assemblyRemaining <= 0) {
-              worker.actor.status = "listo";
-              worker.tray.visible = true;
-              worker.state = "aPase";
-              setPath(worker, [PASS_BEHIND]);
-              setLabel(worker.actor.label, worker.actor.order!.code, "#16a34a");
-              event = `${worker.actor.order!.code} LISTO en el monitor · el cliente se acerca`;
-            }
-          } else if (worker.state === "aPase" && atPathEnd(worker)) {
-            worker.timer += dt;
-            if (worker.timer > 5) {
-              worker.timer = 0; worker.tray.visible = false;
-              worker.actor = undefined; worker.state = "libre";
+          } else if ((worker.state === "aDispensador" || worker.state === "esperaCarril") && worker.actor) {
+            if (worker.state === "esperaCarril") worker.timer += dt;
+            if (atPathEnd(worker) && (worker.state === "aDispensador" || worker.timer > 20)) {
+              worker.timer = 0;
+              const pending = worker.actor.boxes.filter((box) => box.station === station && box.state === "cocina");
+              let deposited = 0;
+              let fullLane: DemoLaneId | undefined;
+              for (const box of pending) {
+                if (laneQueues[box.lane].length >= LANE_CAPACITY) { fullLane = box.lane; break; }
+                box.state = "carril";
+                laneQueues[box.lane].push({ actor: worker.actor, box });
+                deposited += 1;
+              }
+              refreshLaneVisuals();
+              if (fullLane) {
+                worker.state = "esperaCarril";
+                event = `Cuello de botella: carril de ${LANE_LABELS[fullLane].toLowerCase()} lleno (${LANE_CAPACITY}/${LANE_CAPACITY}); ${stationLabel(station)} espera con la caja`;
+              } else {
+                if (deposited) {
+                  const labels = pending.slice(0, deposited).map((box) => boxLabelText(worker.actor!.order!.code, box)).join(" · ");
+                  event = `En carriles: ${labels}`;
+                }
+                worker.carry.visible = false;
+                worker.actor = undefined; worker.task = undefined; worker.state = "libre";
+              }
             }
           } else if (worker.state === "reposicion" && atPathEnd(worker)) {
             worker.state = "libre";
@@ -1051,6 +1124,16 @@ export default function Demo3D() {
             }
           } else if (worker.state === "vuelveDescanso" && atPathEnd(worker)) {
             worker.state = "libre";
+          }
+        }
+
+        // Pedido completo en carriles: pasa a montaje de bandeja por pedidos TPV
+        for (const actor of actors) {
+          if ((actor.status === "cocinando" || actor.status === "recibido")
+            && actor.tasks.length > 0 && actor.tasks.every((t) => t.state === "hecha")
+            && actor.boxes.length > 0 && actor.boxes.every((box) => box.state === "carril")) {
+            actor.status = "montando";
+            event = `${actor.order?.code} completo en dispensador (${actor.boxes.length} cajas): pedidos TPV monta la bandeja`;
           }
         }
 
@@ -1211,6 +1294,7 @@ export default function Demo3D() {
         // Cajero: atiende caja y, cuando hay listo, va a por la bandeja y entrega
         {
           const readyActor = actors.find((a) => a.status === "listo");
+          const assemblyActor = actors.find((a) => a.status === "montando");
           const servingCaja = cajaQueue.some((a) => a.phase === "pide");
           if (cashier.state === "caja") {
             cashier.group.rotation.y = 0;
@@ -1222,16 +1306,49 @@ export default function Demo3D() {
             } else if (arqueoTimer <= 0 && !readyActor && !servingCaja && !cajaQueue.length) {
               cashier.state = "arqueo"; cashier.timer = 0;
               event = `Arqueo de caja: efectivo ${formatEuro(cashCents)} · tarjeta/online ${formatEuro(cardCents)}`;
+            } else if (assemblyActor && !servingCaja) {
+              cashier.actor = assemblyActor; cashier.state = "aDispensadorTPV"; cashier.timer = 0; cashier.assemblyTaken = 0;
+              setPath(cashier, [v(4.85, -4.8), v(4.85, -2.95), v(2.35, -2.95)]);
+              event = `Montador de pedidos TPV va al dispensador por ${assemblyActor.order?.code} (${assemblyActor.boxes.length} cajas)`;
             } else if (readyActor && !servingCaja) {
               cashier.actor = readyActor; cashier.state = "aPase";
-              setPath(cashier, [v(4.85, -4.8), v(4.85, -5.05), v(3.35, -5.05)]);
+              setPath(cashier, [v(4.85, -4.8), v(4.85, -2.95), v(3.35, -2.95)]);
               event = `Pedidos TPV va a por la bandeja ${readyActor.order?.code}`;
+            }
+          } else if (cashier.state === "aDispensadorTPV" && atPathEnd(cashier)) {
+            cashier.state = "montaBandeja"; cashier.timer = 0; cashier.tray.visible = true;
+            cashier.group.rotation.y = Math.PI;
+          } else if (cashier.state === "montaBandeja" && cashier.actor) {
+            cashier.group.rotation.y = Math.PI;
+            cashier.timer += dt;
+            cashier.actor.assemblyRemaining = Math.max(0, cashier.actor.assemblyRemaining - dt);
+            const shouldTake = Math.min(cashier.actor.boxes.length, Math.floor(cashier.timer / 9));
+            while (cashier.assemblyTaken < shouldTake) {
+              const box = cashier.actor.boxes[cashier.assemblyTaken];
+              const queue = laneQueues[box.lane];
+              const index = queue.findIndex((entry) => entry.box.id === box.id);
+              if (index < 0) {
+                event = `Cuello de botella: falta la caja ${boxLabelText(cashier.actor.order!.code, box)} en su carril`;
+                break;
+              }
+              queue.splice(index, 1);
+              box.state = "bandeja";
+              cashier.assemblyTaken += 1;
+              refreshLaneVisuals();
+              event = `TPV coge del carril ${LANE_LABELS[box.lane].toLowerCase()}: ${boxLabelText(cashier.actor.order!.code, box)}`;
+            }
+            if (cashier.assemblyTaken >= cashier.actor.boxes.length && cashier.timer >= cashier.actor.boxes.length * 9 + 12) {
+              cashier.actor.status = "listo";
+              setLabel(cashier.actor.label, cashier.actor.order!.code, "#16a34a");
+              cashier.state = "aEntregar"; cashier.timer = 0;
+              setPath(cashier, [v(4.85, -2.95), v(4.85, -2.3), v(3.55, -2.3)]);
+              event = `${cashier.actor.order!.code} bandeja montada con ${cashier.actor.boxes.length} cajas etiquetadas · LISTO en el monitor`;
             }
           } else if (cashier.state === "aPase" && atPathEnd(cashier)) {
             cashier.timer += dt;
             if (cashier.timer > 5) {
               cashier.timer = 0; cashier.tray.visible = true; cashier.state = "aEntregar";
-              setPath(cashier, [v(4.85, -5.05), v(4.85, -2.3), v(3.55, -2.3)]);
+              setPath(cashier, [v(4.85, -2.95), v(4.85, -2.3), v(3.55, -2.3)]);
             }
           } else if (cashier.state === "aEntregar" && atPathEnd(cashier)) {
             cashier.state = "entregando"; cashier.timer = 0;
@@ -1493,7 +1610,8 @@ export default function Demo3D() {
             bins: { ...bins }, tablesDirty: tableDirty.size, wasteKg,
             cleaner: cleaner.job ?? (cleaner.state === "libre" ? "En sala" : cleaner.state),
             temps, oilQuality, cashCents, cardCents, incident,
-            cashier: cashier.state === "caja" ? "En pedidos TPV" : cashier.state === "entregando" ? "Entregando pedido" : cashier.state === "arqueo" ? "Haciendo arqueo" : cashier.state.includes("descanso") || cashier.state.includes("Descanso") ? "De descanso" : "Va / vuelve de recogida",
+            lanes: (Object.keys(LANE_LABELS) as DemoLaneId[]).map((id) => ({ id, label: LANE_LABELS[id], count: laneQueues[id].length, capacity: LANE_CAPACITY })),
+            cashier: cashier.state === "caja" ? "En pedidos TPV" : cashier.state === "entregando" ? "Entregando pedido" : cashier.state === "montaBandeja" ? "Montando bandeja en dispensador" : cashier.state === "arqueo" ? "Haciendo arqueo" : cashier.state.includes("descanso") || cashier.state.includes("Descanso") ? "De descanso" : "Va / vuelve de recogida",
             stations: (["parrilla", "montaje", "fritos"] as DemoStation[]).map((station) => {
               const worker = workers.find((w) => w.role === station)!;
               return {
@@ -1513,6 +1631,7 @@ export default function Demo3D() {
                 remaining,
                 progress: a.status === "listo" || a.status === "entregado" ? 1 : Math.max(0, Math.min(1, 1 - remaining / a.order!.cookSeconds)),
                 tasks: a.tasks.map((t) => ({ station: t.station, label: t.label, remaining: t.remaining, state: t.state })),
+                boxes: a.boxes.map((box) => `${boxLabelText(a.order!.code, box)} · ${box.state === "carril" ? `carril ${LANE_LABELS[box.lane]}` : box.state}`),
               };
             }),
           });
@@ -1607,6 +1726,16 @@ export default function Demo3D() {
             ))}
           </div>
         </div>
+        <div className="demo3d-lanes" aria-label="Dispensador con carriles">
+          <strong>Dispensador · carriles</strong>
+          <div>
+            {panel.lanes.map((lane) => (
+              <span key={lane.id} className={lane.count >= lane.capacity ? "full" : lane.count === 0 ? "empty" : ""}>
+                {lane.label}: {lane.count}/{lane.capacity}{lane.count >= lane.capacity ? " LLENO" : lane.count === 0 ? " vacío" : ""}
+              </span>
+            ))}
+          </div>
+        </div>
         <div className="demo3d-bins" aria-label="Cubos de basura">
           {(Object.keys(panel.bins) as DemoBinId[]).map((id) => (
             <div key={id}>
@@ -1623,6 +1752,9 @@ export default function Demo3D() {
               <p>{order.detail}</p>
               <div className="demo3d-progress"><i style={{ width: `${Math.round(order.progress * 100)}%` }} /></div>
               <small>{orderStatusLabel(order.status)}</small>
+              <div className="demo3d-boxes">
+                {order.boxes.map((box) => <span key={box}>{box}</span>)}
+              </div>
               <div className="demo3d-tasks">
                 {order.tasks.map((task) => (
                   <span key={task.station} className={task.state}>

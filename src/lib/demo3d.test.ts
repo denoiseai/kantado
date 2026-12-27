@@ -101,3 +101,26 @@ describe("demo 3D grupos", () => {
       .toEqual({ pan: 4, queso: 4, verdura: 4 });
   });
 });
+
+import { boxLabelText, createOrderBoxes } from "./demo3d";
+
+describe("demo 3D dispensador y etiquetas", () => {
+  it("dos menús llevan cajas etiquetadas Menú 1/2 y 2/2 con posición", () => {
+    const values = [0, 0.9, 0.9, 0];
+    const order = createGroupOrder(5, 2, () => values.shift() ?? 0);
+    const boxes = createOrderBoxes(order);
+    expect(boxes).toHaveLength(4);
+    expect(boxes.map((box) => box.lane)).toEqual(["hamburguesas", "patatas", "hamburguesas", "patatas"]);
+    expect(boxLabelText(order.code, boxes[0])).toContain("Menú 1/2 · 1/4");
+    expect(boxLabelText(order.code, boxes[2])).toContain("Menú 2/2 · 3/4");
+    expect(boxes.every((box) => box.station === "montaje" || box.station === "fritos")).toBe(true);
+  });
+
+  it("la alergia va en la etiqueta de la hamburguesa y la bebida no lleva caja", () => {
+    const values = [0.4, 0.9, 0.1];
+    const order = createGroupOrder(3, 1, () => values.shift() ?? 0);
+    const boxes = createOrderBoxes(order, true);
+    expect(boxes).toHaveLength(1);
+    expect(boxLabelText(order.code, boxes[0])).toContain("ALERGIA · sin queso");
+  });
+});

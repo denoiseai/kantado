@@ -53,3 +53,11 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
 .demo3d-bins b{display:block;height:100%;background:#92400e;transition:width .25s}
 .demo3d-bins b.envases{background:#eab308}.demo3d-bins b.papel{background:#2563eb}
 @media(max-width:700px){.demo3d-supplies div{grid-template-columns:1fr}.demo3d-supplies span:nth-child(n+7){display:none}}
+
+.demo3d-lanes{background:#21160a;color:#fde68a;border-radius:15px;padding:10px 12px;margin:0 0 11px}
+.demo3d-lanes strong{display:block;margin-bottom:7px}
+.demo3d-lanes div{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.demo3d-lanes span{font-size:11px;font-weight:800;background:#3b2a16;border-radius:9px;padding:5px 7px}
+.demo3d-lanes span.full{background:#dc2626;color:white}.demo3d-lanes span.empty{opacity:.65}
+.demo3d-boxes{display:grid;gap:4px;margin-top:7px}
+.demo3d-boxes span{font-size:11px;font-weight:700;background:#fff7e6;border:1px dashed #d6a35c;border-radius:8px;padding:4px 7px}
