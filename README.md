@@ -66,6 +66,16 @@ Decisión de Ángel (2026-12-27): la puesta en marcha de un restaurante nuevo ta
 
 Cada paso deja registro de qué se configuró y quién lo confirmó, igual que el resto de cambios por MCP. El onboarding no promete alta fiscal ni pago real sin validación: prepara todo y deja claro qué falta firmar o validar fuera.
 
+## Ideas diferenciadoras
+
+Ángel (2026-12-27): «pues todo lo que se te ocurra». Mapa completo en [`docs/ideas.md`](docs/ideas.md), sin humo y con prioridad MVP/después.
+
+En el **MVP**: gerente por Muse/MCP, onboarding por fotos, carta viva con 86 automático por stock, cocina ordenada por tiempo real de preparación y hora prometida, recogida con código y pantalla, precio llano por local, salida con datos, modo corte de internet visible, caja ciega y arqueo, anti-robo con anulaciones y descuentos auditados, quiosco accesible con idiomas y alérgenos, API abierta de lectura y copias con restauración probada.
+
+**Después**: aviso al cliente por WhatsApp, reservas con control de no-show, fidelización sin app, escandallo vivo desde foto de factura de proveedor, compra sugerida, turnos según previsión con coste laboral en vivo, formación de empleados en la app, drive-thru/ventanilla, cocina central de cadena, marketplace de módulos open source, API completa, hardware barato certificado por nosotros y soporte por Muse con diagnóstico.
+
+No se promete nube ni WhatsApp gratis para siempre, fiscal o pago sin validar, nóminas completas, repartidores propios ni producción sin restaurante real probándolo.
+
 ## Modelo: open source con nube de pago
 
 KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.

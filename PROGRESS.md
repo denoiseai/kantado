@@ -70,3 +70,10 @@
 - Anotado en README y AGENTS: entrevista al dueño, carta en foto/PDF y fotos de platos, logo y local ordenadas/recortadas por Muse con descripciones y alérgenos propuestos y revisión humana, mesas y estaciones, personal, impuestos y preparación fiscal, prueba de impresoras/datáfono, pedido de prueba completo y revisión humana con confirmación del dueño antes de activar.
 - Cada paso con registro de qué se configuró y quién lo confirmó. Sin prometer alta fiscal ni pago real sin validación externa.
 - Pendiente: diseñar el flujo de entrevista y las herramientas MCP de onboarding; no bloquea el MVP.
+
+## 2026-12-27 — Ideas diferenciadoras
+
+- Ángel: «pues todo lo que se te ocurra».
+- Nuevo `docs/ideas.md` con 25 ideas útiles sin humo, marcadas MVP o después: gerente por Muse/MCP, onboarding por fotos, carta viva con 86 automático por stock, cocina por tiempo real y hora prometida, recogida con código y pantalla, WhatsApp al cliente, reservas con no-show, fidelización sin app, precio llano por local, salida con datos, modo corte de internet visible, caja ciega y arqueo, anti-robo con anulaciones/descuentos auditados, escandallo vivo desde foto de factura, compra sugerida, turnos según previsión y coste laboral en vivo, formación en la app, accesibilidad de quiosco con idiomas/alérgenos, drive-thru/ventanilla, cocina central de cadena, marketplace de módulos open source, API abierta, copias con restauración probada, hardware barato certificado y soporte por Muse con diagnóstico.
+- Resumen añadido al README. Qué no prometer: nube/WhatsApp/IA gratis en producción, fiscal o pago sin validar, nóminas completas, repartidores propios ni producción sin restaurante real.
+- Pendiente: convertir el MVP de ideas en lista de construcción con orden y tests; no bloquea montar quiosco + cocina + TPV.

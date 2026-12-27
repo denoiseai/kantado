@@ -1,0 +1,169 @@
+# Ideas diferenciadoras de KANTADO
+
+Ángel (2026-12-27): «pues todo lo que se te ocurra».
+
+Esto no es una lista de humo para vender. Es el mapa de ideas que diferencian a KANTADO de un TPV normal, ordenadas por cuándo entran: **MVP** (primera versión que vende en un restaurante real) y **después** (cuando el MVP ya funcione). Cada idea dice qué problema quita. Si una idea no quita trabajo, dinero o errores, no entra.
+
+Principio: todo junto, sin peaje por pantalla ni por pedido propio, abierto AGPL-3.0, España de serie, cadena pequeña y vender sin internet. La IA y Muse son diferenciadores solo si ahorran horas de verdad, con permisos, registro y revisión humana.
+
+## Resumen rápido
+
+| Idea | Cuándo | Qué quita |
+|---|---|---|
+| Gerente por Muse/MCP | MVP (consultas) y después (órdenes) | Entrar en paneles para preguntar y cambiar cosas |
+| Onboarding por fotos con Muse | MVP | Semanas de alta con técnico y formularios |
+| Carta viva con 86 automático por stock | MVP | Vender lo que ya no hay y enfadar al cliente |
+| Cocina ordenada por tiempo real y hora prometida | MVP | Comandas en orden de llegada que salen tarde |
+| Recogida con código y pantalla | MVP | Gritos, colas y pedidos equivocados |
+| Aviso al cliente por WhatsApp | Después | Llamadas de «¿está ya?» |
+| Reservas con control de no-show | Después | Mesas vacías reservadas que no aparecen |
+| Fidelización sin app | Después | Puntos que nadie usa porque hay que instalar algo |
+| Precio llano por local | MVP (modelo) | Sorpresas por pantalla, módulo y pedido |
+| Salida con datos | MVP | Quedar atrapado en el proveedor |
+| Modo corte de internet visible | MVP | Pánico y no saber si se puede vender |
+| Caja ciega y arqueo | MVP | Descuadres sin responsable |
+| Anti-robo: anulaciones y descuentos auditados | MVP | Robos por anulación y descuento sin rastro |
+| Escandallo vivo con factura de proveedor en foto | Después | Costes viejos y platos que pierden sin saberlo |
+| Compra sugerida | Después | Quedarse sin género o tirar comida |
+| Turnos según previsión y coste laboral en vivo | Después | Personal de más o de menos en cada turno |
+| Formación de empleados en la app | Después | Enseñar el TPV a cada persona nueva |
+| Accesibilidad del quiosco: idiomas y alérgenos | MVP | Clientes que no pueden pedir solos |
+| Drive-thru / ventanilla | Después | Canal de cadena grande para locales pequeños |
+| Cocina central de cadena | Después | Cada local preparando lo mismo por su cuenta |
+| Marketplace de módulos open source | Después | Esperar a que nosotros hagamos cada integración |
+| API abierta | MVP (lectura) y después (completa) | No poder conectar gestoría, delivery o web |
+| Copias y restauración probada | MVP | Copia que existe pero no restaura cuando hace falta |
+| Hardware barato certificado por nosotros | Después | Comprar aparatos caros o que no funcionan |
+| Soporte por Muse con diagnóstico | Después | Llamar a soporte y explicar el fallo desde cero |
+
+## MVP: lo que tiene que estar para vender
+
+### 1. Gerente por Muse/MCP
+
+El gerente pregunta y ordena hablando: «¿cuánto vendimos ayer?», «sube el menú 50 céntimos», «¿quién falta mañana?».
+
+- MVP: consultas en lenguaje natural con permisos por rol, tenant y local.
+- Después: órdenes que cambian carta, precios, personal o dinero, siempre con confirmación explícita y registro de quién, cuándo, qué cambió y valor anterior.
+- MCP de gerente y MCP de desarrollo/QA separados. Producción no depende de tokens gratuitos.
+
+### 2. Onboarding por fotos con Muse
+
+Alta hablando con Muse: entrevista al dueño, carta en foto/PDF, fotos de platos, logo y local ordenadas y recortadas, descripciones y alérgenos propuestos, mesas, estaciones, personal, impuestos, prueba de impresoras y datáfono, pedido de prueba completo y confirmación del dueño antes de activar. Detalle en el README.
+
+### 3. Carta viva con 86 automático por stock
+
+«86» en cocina es «se ha acabado». Cuando el stock de un ingrediente o plato llega a cero, el plato desaparece solo del quiosco, la web, el QR y el comandero, en todos los canales a la vez. Al reponer, vuelve solo o con un toque.
+
+- Evita vender lo que no hay, que es el error que más enfada.
+- Aviso al encargado antes de llegar a cero: «quedan 3 raciones de croquetas».
+- El 86 manual sigue existiendo para lo que la cocina decida.
+
+### 4. Cocina que ordena por tiempo real y hora prometida
+
+La cocina no trabaja solo por orden de llegada. Cada plato tiene su tiempo real de preparación aprendido del servicio, y cada pedido su hora prometida al cliente. La pantalla ordena por qué hay que empezar ahora para cumplir todas las horas prometidas, por estación.
+
+- Semáforo por pedido: en tiempo, justo, tarde.
+- Si un pedido va a llegar tarde, avisa antes a sala y al cliente, no después.
+- Los tiempos se aprenden del local, no de una tabla inventada.
+
+### 5. Recogida con código y pantalla
+
+Cada pedido de recogida tiene código corto y pantalla de estado como en las cadenas: preparando, listo, entregado. El cliente mira la pantalla, no pregunta. Entrega confirmando el código para no dar el pedido a otro.
+
+### 6. Precio llano por local
+
+Modelo, no función: un precio por local, publicado, sin peaje por pantalla, módulo ni pedido propio. La nube y el soporte se cobran; el código es abierto y quien quiera local se lo monta. La comisión de tarjeta y de plataformas de delivery son de terceros y se dicen claras, sin esconderlas en el precio.
+
+### 7. Salida con datos
+
+El restaurante se puede ir cuando quiera con todo: carta, clientes, ventas, facturas, personal y stock exportables en formatos abiertos, y autoalojamiento con el mismo código AGPL. Sin rehenes. Esto vende confianza, sobre todo contra proveedores que cobran por salir.
+
+### 8. Modo corte de internet visible
+
+Cuando se cae internet, cada puesto lo dice en grande y en llano: «Sin internet. Puedes seguir vendiendo. Se sincronizará solo». Y enseña cuántos pedidos están pendientes de sincronizar. Al volver la conexión, sincroniza sin perder ni duplicar, y lo confirma en pantalla. Nada de descubrir el corte al cerrar caja.
+
+### 9. Caja ciega y arqueo
+
+Al cerrar turno, quien cuenta el dinero no ve lo que el sistema espera. Cuenta, introduce la cantidad y solo entonces KANTADO enseña la diferencia. Así el arqueo no se ajusta a la cifra esperada. Diferencias con responsable, turno y registro.
+
+### 10. Anti-robo: anulaciones y descuentos auditados
+
+Anular una línea, borrar un pedido cobrado, aplicar descuento o abrir cajón sin venta piden PIN y motivo, y quedan registrados con quién, cuándo, cuánto y qué había antes. Informe de anulaciones y descuentos por empleado y turno para el gerente, también preguntable por Muse: «¿quién anuló más esta semana?».
+
+### 11. Accesibilidad del quiosco: idiomas y alérgenos
+
+Quiosco usable por cualquiera: idiomas principales del local, letra grande, contraste, fotos claras, alérgenos visibles antes de pagar y aviso al pedir un plato con alérgeno declarado por el cliente. Sin cuenta obligatoria para pedir.
+
+### 12. API abierta (lectura en MVP)
+
+API documentada para leer ventas, carta y pedidos, para gestoría, web propia y herramientas del restaurante. Escritura completa después, con claves por tenant y permisos. La API es parte del producto abierto, no un extra de pago escondido.
+
+### 13. Copias y restauración probada
+
+Copia automática de los datos del tenant y prueba periódica de restauración en un entorno de prueba: la copia vale solo si restaura. Aviso al gerente si la última copia buena es vieja. En local, copia en el propio equipo y opción de copia externa cifrada.
+
+## Después: cuando el MVP ya vende
+
+### 14. Aviso al cliente por WhatsApp
+
+«Tu pedido está listo» y avisos de reserva por WhatsApp, con consentimiento del cliente y plantillas claras. Ojo: WhatsApp Business tiene coste por conversación y reglas de Meta; se cobra o se limita, no se promete gratis para siempre.
+
+### 15. Reservas con control de no-show
+
+Reserva con recordatorio, confirmación con un toque y, si el local quiere, señal o tarjeta de garantía para grupos y horas punta. Historial de no-show por cliente para decidir con datos, no a ojo. Liberar la mesa automáticamente si no confirman.
+
+### 16. Fidelización sin app
+
+Puntos y ofertas con el número de teléfono o un QR en el ticket, sin instalar app ni crear cuenta con contraseña. El cliente se identifica en quiosco o TPV y suma. Campañas simples: «vuelve esta semana y el postre va por la casa», con coste medido.
+
+### 17. Escandallo vivo con foto de factura de proveedor
+
+Foto o PDF de la factura del proveedor y KANTADO propone precios nuevos por ingrediente. El dueño confirma y el escandallo de cada plato se recalcula: qué platos ganan, cuáles pierden y cuánto. Aviso cuando un plato cae bajo el margen mínimo.
+
+### 18. Compra sugerida
+
+Con ventas, stock, escandallos y previsión, KANTADO propone el pedido al proveedor: qué, cuánto y para cuándo, sin pasarse de lo que se tira. El encargado revisa y envía. Nada de compra automática sin humano.
+
+### 19. Turnos según previsión y coste laboral en vivo
+
+Previsión de ventas por día y franja para proponer turnos, y coste laboral del turno en vivo junto a las ventas: «llevas 420 € vendidos y 95 € de personal». El gerente decide; KANTADO no impone turnos ni sustituye el convenio ni la ley de registro horario.
+
+### 20. Formación de empleados en la app
+
+Modo práctica con pedidos de mentira que no tocan caja ni cocina real, y guías cortas por puesto dentro de la app: camarero, cocina, caja. La persona nueva practica sin miedo y el encargado ve quién ha completado qué.
+
+### 21. Drive-thru / ventanilla
+
+Canal ventanilla para locales con coche o recogida rápida: pedido, pago, código, pantalla de estado y tiempos por coche. Solo donde el local lo tenga; no es para todos ni se promete sin hardware y espacio reales.
+
+### 22. Cocina central de cadena
+
+Para cadenas pequeñas: la cocina central prepara y reparte a los locales, con pedidos internos, stock en tránsito y coste por local. Carta común con precios por local y producción planificada según previsión de cada local.
+
+### 23. Marketplace de módulos open source
+
+Módulos de la comunidad con licencia clara: delivery, contabilidad, reservas, hardware concreto. Revisión básica de seguridad y compatibilidad antes de listarlos, y cada módulo dice quién lo mantiene. Lo que entre en el núcleo sigue AGPL; ningún módulo puede cerrar datos del restaurante.
+
+### 24. Hardware barato certificado por nosotros
+
+Lista corta de hardware probado por nosotros: Raspberry puente, impresoras térmicas, tablets, pantallas y datáfonos certificados por USB que sabemos que funcionan con KANTADO, con guía de compra e instalación. Certificado quiere decir probado en un restaurante real, no una pegatina.
+
+### 25. Soporte por Muse con diagnóstico
+
+El gerente describe el fallo a Muse y Muse mira el diagnóstico del puesto: conexión, impresora, datáfono, última sincronización, errores recientes, con permiso del restaurante y sin ver datos de clientes que no hagan falta. Resuelve lo simple, y si hace falta humano, pasa el caso con el diagnóstico ya hecho.
+
+## Qué no prometer
+
+- Nube gratis para siempre, WhatsApp gratis o IA gratis en producción: tienen coste real.
+- VERI*FACTU o TicketBAI antes de validarlos con gestoría y pruebas reales.
+- Pago con tarjeta sin terminal certificado y proveedor real conectado.
+- Nóminas completas, repartidores propios ni compatibilidad con cualquier impresora o datáfono.
+- Previsiones exactas: la IA propone con datos del local y el humano confirma.
+- Producción sin un restaurante real probándolo en servicio, con corte de internet incluido.
+- Invisibilidad ni trucos fiscales: todo cobro deja registro y la salida con datos es para el dueño, no para esconder ventas.
+
+## Orden sugerido
+
+1. MVP que vende: quiosco, TPV, cocina por hora prometida, carta viva con 86, recogida con código, caja ciega, anti-robo auditado, modo corte visible, accesibilidad, onboarding por fotos, consultas del gerente por Muse, API de lectura, copias probadas, precio llano y salida con datos.
+2. Después, por dolor del restaurante real: WhatsApp, reservas con no-show, fidelización sin app, escandallo vivo, compra sugerida, turnos con previsión y coste en vivo, formación en la app y soporte por Muse.
+3. Cadena y ecosistema: ventanilla, cocina central, marketplace de módulos y hardware certificado.
