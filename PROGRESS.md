@@ -256,3 +256,12 @@
 - Probado en local: 30 tests en verde (8 nuevos OAuth + admin demo), typecheck y build en verde, humo HTTP completo registro→login→consentimiento→código→token→MCP ventas→refresh rotado→revocación→401.
 - Subido a GitHub `denoiseai/kantado` main commit `23fdc8e94c5d430a965d6568d06a1cf30e546a90` y desplegado en Vercel producción `dpl_D4vfm6RzzMTF2hVCxqxJVLujWkEZ` en https://kantado.vercel.app (ficheros cambiados en línea y resto por referencia SHA ya subida; sin tocar `MONGODB_URI` ni llaves).
 - Verificado en público con humo OAuth completo entrando como admin demo: descubrimiento, 401 con `resource_metadata`, registro dinámico, login, consentimiento, código PKCE con state/iss, access 15 min + refresh, MCP initialize y `ventas_resumen` con token OAuth, refresh rotado, tools/list 10, revocación y MCP 401 tras revocar. Login admin público OK y carta/personal/stock/caja/pedidos/auditoría responden 200.
+
+## 2026-12-27 — Demo visual 3D con Three.js
+
+- Ángel: demo visual en Vercel con Three.js, simulación aleatoria como videojuego: cliente entra, elige pedido, cocina lo hace, etc.
+- Nueva ruta pública `/demo-3d`, enlazada desde portada. Escena low-poly propia: entrada, 2 quioscos con cola, cocina plancha/fritura/frío, pase/recogida, TPV/caja, mesas y personal por estación (plancha, fritura, pase, caja) animado.
+- Clientes aleatorios continuos: entran, hacen cola, piden menú/plato aleatorio en quiosco, esperan con código, cocina procesa por estaciones con progreso, bandeja aparece en pase, recogen, comen en mesa o salen. Panel con ventas, entregados, en marcha, espera media, pedidos y estado en español.
+- Controles: pausa/seguir, nuevo cliente, velocidad 1×/2×/4×, cámara automática/general/quiosco/cocina, arrastrar para girar y rueda para acercar. Responsive móvil/escritorio, pixel ratio limitado y sombras acotadas.
+- Simulación local etiquetada «datos inventados»: no toca Mongo, caja ni pedidos reales, para no ensuciar la demo operativa. Dinero en céntimos enteros.
+- Probado en local: 32 tests en verde (2 nuevos de pedidos aleatorios), typecheck y build Next en verde con ruta `/demo-3d` estática, humo HTTP local de la ruta.
