@@ -188,3 +188,12 @@
 - Todo Mongo cuando hay `MONGODB_URI`, con transacciones y semilla idempotente; sin Mongo, memoria local. Lógica en código, dinero en céntimos.
 - Probado: 8 tests en verde, typecheck y build en verde, humo HTTP real con login gerente, PIN caja/cocina, caja, pedido con descuento aprobado, ticket, fichaje, cocina, stock, merma/86, cierre de caja y auditoría. Docker/Mongo no ejecutado en esta máquina.
 - Falta: offline, proveedores/compras, turnos editables y coste laboral en vivo, anulaciones/devoluciones, impresora/datáfono, pago real, VERI*FACTU, MCP en nube y restaurante real. No es producción.
+
+## 2026-12-27 — Despliegue gratuito de la demo
+
+- Ángel: «El mvp vamos a hacer el deploy en algún sitio gratuito».
+- Elegido Vercel Hobby, gratis y sin tarjeta, directo desde `denoiseai/kantado`. Netlify descartado: comparte créditos con la landing del libro; no se tocan los sitios del libro ni de Kubiks.
+- Sin `MONGODB_URI` la demo usa memoria local con restaurante ficticio y aviso demo permanente en cabecera; datos reiniciables, cobro simulado. Mongo Atlas M0 o VPS UE después con `MONGODB_URI` secreta.
+- Alternativa Render free en `render.yaml`. Detalle y pasos en `docs/despliegue-gratuito.md`.
+- Probado en local: 8 tests en verde y build Next en verde con aviso demo.
+- Bloqueo: Vercel no está conectado a Muse. Falta que Ángel conecte Vercel una vez; después Muse despliega y devuelve el enlace verificado.

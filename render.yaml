@@ -1,0 +1,12 @@
+# Alternativa gratuita a Vercel para la demo KANTADO.
+# Sin MONGODB_URI usa memoria local: datos demo que se reinician.
+services:
+  - type: web
+    name: kantado-demo
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
