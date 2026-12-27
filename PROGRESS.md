@@ -47,3 +47,11 @@
 - Ángel pidió investigar en qué se diferencia KANTADO, porque cree que cada cosa va por libre.
 - Informe en `docs/investigacion-mercado.md`: qué se paga por separado hoy, tabla comparativa Ágora/Revo/Tipsi/Hosteltáctil/Glop/Square/Toast/Lightspeed/Marcha/Comandero/MilkyPOS y open source OrderRestro/Floreant/Odoo/uniCenta, hueco real, qué no prometer y MVP diferenciador.
 - Conclusión: el hueco no es más funciones, es todo junto sin peaje por pantalla ni por pedido propio, abierto AGPL, España de serie, cadena pequeña multitenant y vender sin internet.
+
+## 2026-12-27 — IA local con OpenCode
+
+- Ángel: «ahora con ia creo que podemos hacer algo mejor que lo que hay» y «usa opencode para la ia local».
+- Capa IA útil que ahorra horas, sin IA de adorno: carta desde foto, pedidos por voz/teléfono, previsión de ventas/stock/personal, avisos de mermas y platos que pierden dinero, reservas y clientes.
+- IA local con OpenCode en el ordenador/servidor del local: no depender de la nube ni mandar datos fuera. Opción nube para quien pague alojamiento.
+- Revisión humana antes de cambiar carta, precios o pedidos. La IA no bloquea el MVP.
+- Anotado en README y AGENTS.

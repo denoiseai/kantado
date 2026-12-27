@@ -30,6 +30,17 @@ Seguridad: ningún tenant ve datos de otro. El aislamiento entre tenants se prue
 
 **Varios restaurantes**: una cuenta o cadena puede tener varios restaurantes/locales. Carta y precios por local o compartidos entre locales, personal por local, e informes por local y consolidados de toda la cadena.
 
+## IA útil, local con OpenCode
+
+Con IA se puede hacer mejor que lo que hay, si quita trabajo de verdad. Nada de IA de adorno:
+
+- Crear la carta desde una foto: platos, precios y alérgenos a revisar antes de publicar.
+- Pedidos por voz y teléfono, y responder reservas y clientes.
+- Prever ventas, stock y personal necesario por turno.
+- Avisar de mermas, descuadres y platos que pierden dinero.
+
+Decisión de Ángel (2026-12-27): **IA local con OpenCode** en el ordenador o servidor del local, para no depender de la nube ni mandar datos del restaurante fuera. Quien pague la nube alojada puede usar la IA en la nube. La IA no bloquea el MVP: primero quiosco, TPV y cocina vendiendo; la IA entra encima, con revisión humana antes de cambiar carta, precios o pedidos.
+
 ## Modelo: open source con nube de pago
 
 KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.
