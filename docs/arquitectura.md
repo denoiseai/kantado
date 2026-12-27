@@ -432,3 +432,48 @@ Credenciales, herramientas, permisos y límites de velocidad separados. Un token
 - Nóminas completas, interpretación del convenio, sanciones automáticas ni decisiones laborales por IA: Muse informa y tramita peticiones; decide una persona responsable.
 - Certificación oficial de formación/manipulador: KANTADO registra y avisa caducidades; certifica quien corresponda.
 - Producción hasta probar con empleados reales, registro horario revisado con gestoría y permisos/aislamiento probados.
+
+## 22. Idiomas, moneda/impuestos, promociones, fidelidad y regalos
+
+Ángel (2026-12-27) pregunta si está listo para programar y si se tuvo en cuenta idioma, tarjetas de fidelidad, regalos y descuentos. Auditoría: idiomas, fidelización sin app y descuentos auditados estaban nombrados, pero faltaba el detalle para programar sin rehacer pedidos/caja. Se cierra así; lógica siempre en código del servidor con tests, Mongo solo guarda datos.
+
+### 22.1 Idiomas, moneda e impuestos por país
+
+- **ES/EN en MVP**: catálogos de interfaz por idioma y campos por idioma en carta/categoría/plato/extra/menú/alérgeno (`nombre.es`, `nombre.en`, descripción y alérgenos), con idioma principal del local como reserva y aviso en admin de traducciones que faltan. Añadir idioma = catálogo + campos, sin tocar reglas de negocio. Traducción automática solo como borrador revisado por humano; alérgenos nunca publicados sin revisión.
+- Idioma elegido por cliente en quiosco/online/Muse y guardado en el pedido para ticket/avisos; puestos de equipo en idioma del equipo; comanda de cocina siempre en idioma del equipo con notas del cliente tal cual y alergias destacadas.
+- **Local con país, moneda ISO, zona horaria, locale y perfil fiscal**: tipos de impuesto por categoría de producto y canal, precio con impuesto incluido o no, redondeo y datos de ticket por país. España primero (IVA y módulo VERI*FACTU aislado), sin constantes españolas en el núcleo. Importes en céntimos enteros de la moneda del local; sin conversión propia de moneda.
+
+### 22.2 Motor de precios y promociones
+
+- Precio resuelto en servidor por tenant/local/canal/horario: precio base, precio por local, por canal (sala/quiosco/online/delivery/Muse) y por franja (menú del día, happy hour), con vigencia y prioridad escrita. El carrito guarda versión de carta y precio aplicado por línea; si cambia antes de pagar, recálculo y reconfirmación.
+- Promociones como reglas en código sobre datos configurables: 2x1, segunda unidad, porcentaje, importe, producto gratis, menú cerrado y mínimo de compra; alcance por producto/categoría/menú, locales, canales, fechas/horas, usos y combinación. Orden de aplicación determinista y probado: precio por horario/canal, promoción de línea, promoción de pedido, cupón/vale, puntos, tarjeta regalo como medio de pago, propina al final fuera de la venta.
+- Reparto del descuento entre líneas en céntimos enteros sin perder ni crear céntimos; IVA recalculado por línea tras descuento según perfil fiscal; ticket e informes enseñan promoción, ahorro y total exacto.
+- **Descuento manual** no es promoción: permiso por rol con límites por tenant, PIN de encargado/gerente por encima del límite, motivo de lista o texto, auditoría con antes/después y anulación solo como movimiento contrario auditado, nunca borrado.
+
+### 22.3 Fidelidad, tarjeta regalo, vales y cupones
+
+- **Cliente fidelidad** opcional por tenant/cadena: identificación por teléfono verificado, QR de ticket, tarjeta QR o Muse, consentimiento RGPD separado para fidelidad y para marketing, baja y exportación. Saldo de **puntos** y/o **sellos** como libro de movimientos inmutable (ganar, canjear, caducar, ajuste con motivo), nunca un número editable sin rastro; idempotencia por ticket para no sumar dos veces, también offline.
+- **Tarjeta regalo** como pasivo: venta, código con secreto no adivinable guardado con hash, saldo por movimientos, canje parcial, caducidad, bloqueo por robo con permiso y auditoría; no cuenta como venta de comida al venderla ni al canjearla dos veces, fiscalidad a validar con gestoría por país antes de producción.
+- **Vale** emitido por devolución/invitación/interno con tipo, importe o producto, caducidad, alcance y emisor; **cupón** de campaña o código único con reglas de uso. Estados y quemado idempotente en servidor; uso offline permitido solo con riesgo escrito y conflicto en bandeja del encargado si se duplica.
+- Informes separados: coste de promociones, puntos emitidos/canjeados/caducados, saldo vivo de tarjetas regalo y vales, cupones usados y descuento manual por empleado/motivo. Todo por tenant/local/canal y exportable.
+
+### 22.4 Propina y redondeo
+
+- Propina como línea separada no venta, con sugerencias configurables y cero visible; asignación a empleado/turno/bote según regla del local y exportación para gestoría, sin cálculo de nómina. Devolución de propina auditada con el cobro.
+- Redondeo único en servidor: mitad hacia arriba en céntimos salvo perfil fiscal que diga otra cosa, aplicado al resolver precio/descuento/IVA por línea y comprobado contra total; tests de céntimo en 2x1, porcentaje, cupón, puntos, cuenta partida y pago partido.
+
+### 22.5 Listo para MVP y orden exacto
+
+Sí, listo para programar el MVP en un ordenador: decisiones de producto/arquitectura cerradas para vender simulado en local; producción sigue pendiente de datáfono/pasarela, VERI*FACTU, hardware y restaurante real. Orden exacto:
+
+1. Base Next.js + Docker Compose + MongoDB replica set + CI gratuita + semilla de restaurante ficticio.
+2. Tenant/local/usuarios/roles/PIN con tests de aislamiento; idioma ES/EN, moneda, zona horaria e impuestos por local.
+3. Carta ES/EN, alérgenos, precios por canal/local/horario y motor básico de promociones (menú del día, happy hour, 2x1) en céntimos con tests de redondeo.
+4. Pedido idempotente, código de recogida, cocina por estación/hora prometida y SSE.
+5. Quiosco cobro simulado; TPV mesas/cuenta partida, descuento manual con permiso/motivo/auditoría, propina, ticket, caja ciega/arqueo.
+6. Offline/cola por puesto, agente impresora/datáfono simulado y sincronización visible sin duplicar.
+7. Stock/receta simple/86/merma con motivo; personal cuadro/fichaje/estaciones/coste en vivo.
+8. Admin/informes mínimos, cierre/exportación y copias con restauración probada.
+9. Online propio y API de lectura; después MCP/API Muse cliente/empleado/gerente.
+10. Validación externa y restaurante real antes de producción; fidelidad completa, tarjeta regalo, vales/cupones y más idiomas después del MVP que vende.
+

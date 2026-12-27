@@ -178,13 +178,52 @@ Sin humo: **KANTADO no certifica nada**. La certificación la concede una entida
 
 MVP: registros manuales rápidos de temperaturas, limpieza, trazabilidad básica por lote/proveedor, alérgenos, incidencias con acción correctora y exportación. Después: sondas y sensores automáticos, alertas sanitarias enlazadas a lotes y panel de preparación de auditoría ISO/Q.
 
+## Idiomas, fidelidad, regalos y descuentos
+
+Ángel (2026-12-27): «¿has tenido en cuenta el idioma, tarjetas de fidelidad, regalos, descuento, etc.?». Estaban nombrados —idiomas en quiosco, fidelización sin app y descuentos auditados— pero sin detalle suficiente para programar. Queda cerrado así:
+
+### Idiomas, moneda e impuestos por país
+
+- **Interfaz y carta en español e inglés desde el MVP**, y estructura para añadir más idiomas sin tocar código de negocio: textos de pantalla en catálogos por idioma y nombre/descripción/alérgenos de cada plato por idioma, con español como reserva si falta traducción. Nada de traducción automática publicada sin revisión del dueño, sobre todo alérgenos.
+- Idioma por puesto y por cliente: quiosco y online eligen idioma al empezar; TPV/cocina en el idioma del equipo; ticket y mensajes al cliente en su idioma si lo eligió. Cocina siempre ve la comanda en el idioma del equipo, aunque el cliente pida en otro.
+- **Moneda e impuestos por país/local**: cada local tiene país, moneda, zona horaria, formato de fecha/número y tipos de impuesto (IVA en España; IGIC/IPSI u otros si se vende donde apliquen). Precios guardados en céntimos enteros de la moneda del local, con impuesto incluido o no según país, y desglose en ticket. Sin conversión de moneda inventada: si se cobra en otra moneda, lo hace el datáfono/pasarela y queda registrado el importe real.
+- España primero no significa España hardcodeada: tipos de impuesto, ticket y módulo fiscal por país, con VERI*FACTU como módulo español aislado.
+
+### Fidelidad sin app: puntos y sellos
+
+- **Sin instalar app**: cliente identificado por teléfono, QR en ticket, tarjeta física con QR o su propio Muse, siempre con consentimiento RGPD revocable. Sin consentimiento no hay perfil ni marketing; pedir y pagar no exige fidelidad.
+- **Puntos y/o sellos**, a elegir por el restaurante: puntos por euro gastado o sello por visita/producto («el décimo café gratis»). Saldo, caducidad, qué productos suman y qué se puede canjear, configurables por tenant/local/cadena, con reglas visibles al cliente antes de sumar.
+- Canje como descuento auditado en el ticket, nunca dinero en silencio: puntos ganados, canjeados, caducados y saldo quedan en el pedido y en el historial del cliente. Antifraude: no sumar dos veces el mismo ticket, no canjear sin identificación, límites por día y registro de quién ajusta saldo a mano y por qué.
+- Cuándo: modelo de datos y saldo desde el diseño; programa completo **después del MVP que vende**, salvo que el primer restaurante lo pida para abrir. No prometer puntos entre restaurantes distintos salvo cadena que lo active.
+
+### Tarjetas regalo, vales y cupones
+
+- **Tarjeta regalo**: se vende como producto con importe, código único no adivinable (QR/código), saldo parcial, caducidad configurable y uso en uno o varios pagos hasta agotar. Es dinero del cliente guardado: saldo y movimientos auditados, no se borra ni se reescribe; devolución de tarjeta regalo solo con permiso de encargado/gerente y motivo. Fiscalidad de tarjeta regalo validada con gestoría antes de venderla en producción.
+- **Vales**: vale de devolución, vale de invitación y vale interno, cada uno con tipo, importe o producto, caducidad, local/cadena donde vale y quién lo emitió. Un vale no es efectivo: no da cambio en dinero salvo regla expresa del local.
+- **Cupones**: código único o campaña (por ejemplo «VUELVE10»), con fechas, locales, canales, mínimo de compra, productos incluidos/excluidos, usos totales y por cliente, y si se puede combinar con otras ofertas. Cupón usado queda quemado en servidor, también offline con cola idempotente y conflicto visible si se usa dos veces sin internet.
+- Tarjeta regalo, vale y cupón son tres cosas distintas en datos e informes, aunque en pantalla se canjeen igual de fácil: escanear o teclear código y KANTADO dice qué vale y qué queda.
+
+### Descuentos y promociones con permiso y auditoría
+
+- **Motor de promociones en código del servidor**, nunca en la base ni en el navegador: 2x1, segunda unidad al 50 %, menú del día, happy hour, descuento por porcentaje o importe, producto gratis, precio por canal (sala, quiosco, online, delivery), por local y por horario/día. Reglas con fechas, horas, locales, canales, productos/menús, mínimo y combinación permitida; si dos promociones chocan, gana la regla escrita de prioridad y el ticket enseña cuál se aplicó.
+- **Precio final antes de pagar**: quiosco, online y Muse enseñan precio con promoción aplicada, qué se ahorra y condiciones que importan. Si la promoción caduca mientras pide, se recalcula y se vuelve a confirmar; nunca se cobra otro total en silencio.
+- **Descuento manual** (empleado, invitación, error, cliente enfadado) con permiso por rol: camarero hasta un límite que fije el gerente, encargado más, gerente todo; por encima del límite pide PIN de encargado/gerente y motivo obligatorio. Queda auditado quién, cuándo, cuánto, sobre qué líneas, motivo y total antes/después. Informe de descuentos por empleado, turno y motivo para el gerente y por Muse.
+- Menú del día y happy hour son precio por horario, no descuento a mano: entran y salen solos por reloj del local, con aviso en carta de hasta qué hora vale.
+
+### Propinas y redondeo
+
+- **Propina** en TPV, quiosco y online: importe libre o porcentajes sugeridos sin empujar, cero siempre visible y fácil. Propina separada de la venta en caja e informes, reparto por empleado/turno/bote configurable y registro para gestoría; KANTADO no decide el reparto legal ni la nómina.
+- **Redondeo** en céntimos enteros con regla única en servidor: cada línea y el total cuadran al céntimo, el descuento se reparte entre líneas sin perder ni inventar céntimos, y el ticket suma exacto. Redondeo solidario o a euro entero solo si el local lo activa y el cliente lo acepta antes de pagar.
+
+MVP de esta parte: idiomas ES/EN de interfaz y carta, moneda/impuestos por local con España primero, motor de precio por canal/local/horario con menú del día y happy hour, 2x1 básico, descuento manual con permiso/motivo/auditoría, propina y redondeo exacto. Después: fidelidad puntos/sellos completa, tarjeta regalo, vales y cupones de campaña, más idiomas. El modelo de datos nace preparado para todo, para no rehacer pedidos ni caja después.
+
 ## Ideas diferenciadoras
 
 Ángel (2026-12-27): «pues todo lo que se te ocurra». Mapa completo en [`docs/ideas.md`](docs/ideas.md), sin humo y con prioridad MVP/después.
 
-En el **MVP**: gerente por Muse/MCP, onboarding por fotos, carta viva con 86 automático por stock, cocina ordenada por tiempo real de preparación y hora prometida, recogida con código y pantalla, precio llano por local, salida con datos, modo corte de internet visible, caja ciega y arqueo, anti-robo con anulaciones y descuentos auditados, quiosco accesible con idiomas y alérgenos, registros APPCC (temperaturas, limpieza, trazabilidad, incidencias) con preparación ISO sin prometer certificación, API abierta de lectura y copias con restauración probada.
+En el **MVP**: gerente por Muse/MCP, onboarding por fotos, carta viva con 86 automático por stock, cocina ordenada por tiempo real de preparación y hora prometida, recogida con código y pantalla, precio llano por local, salida con datos, modo corte de internet visible, caja ciega y arqueo, anti-robo con anulaciones y descuentos auditados, quiosco accesible con idiomas ES/EN y alérgenos, precio por canal/local/horario con menú del día, happy hour y 2x1, descuento manual con permiso y auditoría, propina y redondeo exacto, registros APPCC (temperaturas, limpieza, trazabilidad, incidencias) con preparación ISO sin prometer certificación, API abierta de lectura y copias con restauración probada.
 
-**Después**: aviso al cliente por WhatsApp, reservas con control de no-show, fidelización sin app, escandallo vivo desde foto de factura de proveedor, compra sugerida, cuadro de turnos, fichaje y estaciones con coste laboral en vivo, formación de empleados en la app, drive-thru/ventanilla, cocina central de cadena, marketplace de módulos open source, API completa, hardware barato certificado por nosotros y soporte por Muse con diagnóstico.
+**Después**: aviso al cliente por WhatsApp, reservas con control de no-show, fidelización sin app con puntos/sellos, tarjetas regalo, vales y cupones de campaña, más idiomas, escandallo vivo desde foto de factura de proveedor, compra sugerida, cuadro de turnos, fichaje y estaciones con coste laboral en vivo, formación de empleados en la app, drive-thru/ventanilla, cocina central de cadena, marketplace de módulos open source, API completa, hardware barato certificado por nosotros y soporte por Muse con diagnóstico.
 
 No se promete nube ni WhatsApp gratis para siempre, fiscal o pago sin validar, nóminas completas, repartidores propios ni producción sin restaurante real probándolo.
 
@@ -240,11 +279,18 @@ Antes de copiar una línea: licencia, actividad del proyecto, VERI*FACTU real y 
 
 ## Orden de construcción
 
-1. Quiosco + cocina + TPV en local, con carta de prueba.
-2. Pago y código de recogida.
-3. Inventario y escandallos.
-4. Pedidos online.
-5. VERI*FACTU y puesta en un restaurante real.
+Listo para programar el MVP en un ordenador. Orden exacto, cada paso con tests y tocable antes de seguir:
+
+1. **Base**: repo Next.js único, Docker Compose con MongoDB replica set, configuración, CI gratuita y datos de prueba de un restaurante ficticio.
+2. **Tenant, local, usuarios y permisos**: multitenant con aislamiento probado, roles/PIN, idioma ES/EN, moneda, zona horaria e impuestos por local.
+3. **Carta y precios**: platos/menús/extras con foto, alérgenos y textos ES/EN, precio por canal/local/horario, menú del día, happy hour y 2x1 básico calculado en servidor en céntimos.
+4. **Pedido y cocina**: carrito, pedido idempotente, código de recogida, pantalla de cocina por estación con hora prometida y estados en tiempo real SSE.
+5. **Quiosco y TPV**: pedir y cobrar simulado en quiosco; TPV con mesas/cuenta partida, descuento manual con permiso/motivo/auditoría, propina, redondeo exacto, ticket y caja ciega/arqueo.
+6. **Offline y agente simulado**: copia/cola por puesto, vender sin internet sin duplicar, impresora/datáfono simulados en pantalla/PDF y estado de sincronización visible.
+7. **Stock básico y personal básico**: ingredientes/receta simple, descuento de stock y 86 automático, merma con motivo; cuadro, fichaje entrada/salida/pausas, estaciones y coste laboral en vivo.
+8. **Admin e informes mínimos**: carta/precios, ventas por hora/canal/plato/local, descuentos/anulaciones por empleado, cierre diario y exportación con datos; copias con restauración probada.
+9. **Pedidos online propio y API de lectura**, sobre el mismo pedido/cocina/caja. Después, Muse cliente/empleado/gerente por MCP/API separados.
+10. **Validación externa antes de producción**: datáfono certificado real, pasarela, VERI*FACTU contra AEAT/gestoría, Raspberry/impresora reales y restaurante real en servicio. Fidelidad puntos/sellos, tarjeta regalo, vales/cupones de campaña y más idiomas entran después del MVP que vende, con el modelo ya preparado.
 
 ## Reglas
 

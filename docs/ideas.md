@@ -19,7 +19,11 @@ Principio: todo junto, sin peaje por pantalla ni por pedido propio, abierto AGPL
 | Recogida con código y pantalla | MVP | Gritos, colas y pedidos equivocados |
 | Aviso al cliente por WhatsApp | Después | Llamadas de «¿está ya?» |
 | Reservas con control de no-show | Después | Mesas vacías reservadas que no aparecen |
-| Fidelización sin app | Después | Puntos que nadie usa porque hay que instalar algo |
+| Fidelización sin app: puntos y sellos | Después | Puntos que nadie usa porque hay que instalar algo |
+| Tarjetas regalo, vales y cupones | Después | Dinero guardado y ofertas sin control ni saldo claro |
+| Promociones: 2x1, menú del día, happy hour, precio por canal/local/horario | MVP (básico) | Ofertas a mano que descuadran caja y enfadan al cliente |
+| Idiomas ES/EN, moneda e impuestos por país | MVP | Cliente que no entiende la carta y España hardcodeada |
+| Propina y redondeo exacto | MVP | Propina mezclada con venta y tickets que no suman |
 | Precio llano por local | MVP (modelo) | Sorpresas por pantalla, módulo y pedido |
 | Salida con datos | MVP | Quedar atrapado en el proveedor |
 | Modo corte de internet visible | MVP | Pánico y no saber si se puede vender |
@@ -130,7 +134,7 @@ Anular una línea, borrar un pedido cobrado, aplicar descuento o abrir cajón si
 
 ### 11. Accesibilidad del quiosco: idiomas y alérgenos
 
-Quiosco usable por cualquiera: idiomas principales del local, letra grande, contraste, fotos claras, alérgenos visibles antes de pagar y aviso al pedir un plato con alérgeno declarado por el cliente. Sin cuenta obligatoria para pedir.
+Quiosco usable por cualquiera: **español e inglés desde el MVP** y estructura para más idiomas sin tocar negocio —catálogos de interfaz y nombre/descripción/alérgenos por idioma, español de reserva, revisión humana de alérgenos—, letra grande, contraste, fotos claras, alérgenos visibles antes de pagar y aviso al pedir un plato con alérgeno declarado. Idioma por cliente en quiosco/online/ticket; cocina siempre en idioma del equipo. Moneda, zona horaria, formato de fecha/número e impuestos por país/local, España primero sin hardcodear España. Sin cuenta obligatoria para pedir.
 
 ### 12. API abierta (lectura en MVP)
 
@@ -178,9 +182,17 @@ MVP: registros manuales rápidos y exportación. Después: sensores automáticos
 
 Reserva con recordatorio, confirmación con un toque y, si el local quiere, señal o tarjeta de garantía para grupos y horas punta. Historial de no-show por cliente para decidir con datos, no a ojo. Liberar la mesa automáticamente si no confirman.
 
-### 16. Fidelización sin app
+### 16. Fidelización sin app: puntos y sellos
 
-Puntos y ofertas con el número de teléfono o un QR en el ticket, sin instalar app ni crear cuenta con contraseña. El cliente se identifica en quiosco o TPV y suma. Campañas simples: «vuelve esta semana y el postre va por la casa», con coste medido.
+Puntos y ofertas con el número de teléfono, QR en el ticket, tarjeta física con QR o su propio Muse, sin instalar app ni crear cuenta con contraseña, y solo con consentimiento RGPD revocable. El cliente se identifica en quiosco, TPV u online y suma. **Puntos** por euro o **sellos** por visita/producto («el décimo café gratis»), a elegir por el restaurante, con saldo, caducidad, qué suma y qué se canjea visibles antes de sumar. Canje como descuento auditado en ticket; antifraude contra sumar dos veces el mismo ticket o canjear sin identificarse; ajuste manual de saldo con quién y por qué. Campañas simples: «vuelve esta semana y el postre va por la casa», con coste medido. Después del MVP que vende, con modelo preparado desde el diseño.
+
+### 16 bis. Tarjetas regalo, vales y cupones
+
+Tres modelos distintos, un solo gesto al canjear: escanear o teclear código. **Tarjeta regalo**: importe vendido, código único no adivinable, saldo parcial, caducidad configurable, movimientos auditados y devolución solo con permiso/motivo; fiscalidad validada con gestoría antes de venderla en producción. **Vales**: devolución, invitación o interno, con tipo, importe/producto, caducidad, locales donde vale y quién lo emitió; sin cambio en dinero salvo regla expresa. **Cupones**: código único o campaña con fechas, locales, canales, mínimo, productos incluidos/excluidos, usos totales y por cliente y combinación con otras ofertas; cupón quemado en servidor, también offline idempotente con conflicto visible si se usa dos veces sin internet. Después del MVP, datos preparados.
+
+### 16 ter. Promociones, descuentos, propina y redondeo
+
+Motor en código del servidor: **2x1**, segunda unidad al 50 %, **menú del día**, **happy hour**, porcentaje/importe, producto gratis y **precio por canal, local y horario**, con fechas, horas, locales, canales, productos, mínimo, combinación y prioridad escrita si chocan. Precio final con ahorro enseñado antes de pagar; si caduca mientras pide, recálculo y reconfirmación. **Descuento manual** con límite por rol, PIN de encargado/gerente por encima, motivo obligatorio y auditoría de quién/cuándo/cuánto/líneas/antes-después, con informe por empleado y turno. **Propina** libre o sugerida sin empujar, cero visible, separada de la venta y reparto configurable sin decidir nómina. **Redondeo** único en servidor en céntimos enteros: líneas, descuento repartido y total cuadran exactos en el ticket. MVP básico; campañas finas después.
 
 ### 17. Escandallo vivo con foto de factura de proveedor
 
@@ -231,9 +243,18 @@ El gerente describe el fallo a Muse y Muse mira el diagnóstico del puesto: cone
 
 ## Orden sugerido
 
-1. MVP que vende: quiosco, TPV, cocina por hora prometida, carta viva con 86, recogida con código, personal con cuadro, fichaje, estaciones y coste en vivo, caja ciega, anti-robo auditado, modo corte visible, accesibilidad, onboarding por fotos, consultas del gerente por Muse, Muse para empleados con turnos/fichaje/avisos, API de lectura, copias probadas, precio llano y salida con datos.
-2. Después, por dolor del restaurante real: WhatsApp, reservas con no-show, fidelización sin app, escandallo vivo, compra sugerida, turnos propuestos según previsión, formación en la app y soporte por Muse.
-3. Cadena y ecosistema: ventanilla, cocina central, marketplace de módulos y hardware certificado.
+Orden exacto de programación del MVP en un ordenador, cada paso tocable y con tests:
+
+1. Base Next.js única + Docker Compose + MongoDB replica set + CI gratuita + restaurante ficticio de prueba.
+2. Tenant/local/usuarios/permisos con aislamiento probado; idioma ES/EN, moneda, zona horaria e impuestos por local.
+3. Carta/precios ES/EN con foto y alérgenos; precio por canal/local/horario, menú del día, happy hour y 2x1 básico en servidor, en céntimos.
+4. Pedido idempotente, código de recogida y cocina por estación con hora prometida y SSE.
+5. Quiosco con cobro simulado y TPV con mesas/cuenta partida, descuento manual con permiso/motivo/auditoría, propina, redondeo exacto, ticket y caja ciega/arqueo.
+6. Offline por puesto sin duplicar, agente impresora/datáfono simulado y estado de sincronización visible.
+7. Stock básico con receta simple, 86 automático y merma con motivo; personal básico con cuadro, fichaje, estaciones y coste en vivo.
+8. Admin/informes mínimos, cierre diario, exportación con datos y copias con restauración probada.
+9. Pedidos online propio y API de lectura; después MCP/API Muse cliente, empleado y gerente separados.
+10. Validación externa antes de producción: datáfono/pasarela reales, VERI*FACTU AEAT/gestoría, Raspberry/impresora y restaurante real. Después del MVP: fidelidad puntos/sellos, tarjeta regalo, vales/cupones, más idiomas, WhatsApp, reservas/no-show, escandallo vivo, compra sugerida, turnos por previsión, formación y soporte por Muse; cadena y ecosistema al final.
 
 ## Auditoría de operación completa (2026-12-27)
 
@@ -275,13 +296,13 @@ El gerente describe el fallo a Muse y Muse mira el diagnóstico del puesto: cone
 
 ### Caja, pagos y fiscal
 
-- Apertura/cierre, caja ciega, arqueo, fondo, retiradas, propinas por empleado, vales, descuentos, invitaciones y devoluciones auditadas.
+- Apertura/cierre, caja ciega, arqueo, fondo, retiradas, propinas por empleado/turno/bote separadas de la venta, vales, tarjetas regalo, cupones, descuentos con permiso/motivo, invitaciones y devoluciones auditadas; redondeo en céntimos que cuadra línea, descuento y total.
 - Pago efectivo, tarjeta datáfono USB, Bizum/online después; factura a cliente/empresa, ticket, IVA por canal y VERI*FACTU validado.
-- MVP: caja, arqueo, ticket y registro fiscal preparado. Después: factura empresa, vales y Bizum.
+- MVP: caja, arqueo, ticket, propina, descuento manual auditado, promociones básicas y registro fiscal preparado. Después: factura empresa, fidelidad puntos/sellos, tarjeta regalo, vales/cupones de campaña y Bizum.
 
 ### Clientes e informes
 
-- Cliente con teléfono, alergias, preferencias, historial, puntos sin app y consentimiento RGPD. Sin vender datos.
+- Cliente con teléfono, alergias, preferencias, historial, idioma, puntos/sellos sin app, tarjeta regalo/vale/cupón y consentimiento RGPD revocable. Sin vender datos.
 - Informes: ventas por hora/canal/plato/local, margen, coste personal, mermas, anulaciones, stock, proveedores y cierre diario para gestoría.
 - MVP: informes básicos y exportación. Después: fidelización y previsión.
 
