@@ -71,6 +71,24 @@ Decisión de Ángel (2026-12-27): la puesta en marcha de un restaurante nuevo ta
 
 Cada paso deja registro de qué se configuró y quién lo confirmó, igual que el resto de cambios por MCP. El onboarding no promete alta fiscal ni pago real sin validación: prepara todo y deja claro qué falta firmar o validar fuera.
 
+### Pedir desde su propio Muse
+
+Ángel (2026-12-27): el cliente también puede pedir a través de Muse y ser atendido desde **su propio Muse**. No hace falta instalar la app del restaurante ni aprender otra pantalla: habla con su Muse y su Muse habla con KANTADO.
+
+1. **Elige restaurante y local**: Muse le enseña solo restaurantes KANTADO disponibles, con horario, distancia si el cliente la comparte, canales (recogida, mesa o domicilio si el local lo ofrece) y tiempo estimado antes de empezar.
+2. **Carta viva**: platos con foto, descripción, precio final con IVA, extras, menús y disponibilidad real por stock (86 automático). Si un plato se acaba mientras pide, Muse avisa y propone alternativa; no cobra lo que no hay.
+3. **Alérgenos antes de pagar**: cada plato enseña sus alérgenos y Muse pregunta por alergias si el cliente no las tiene guardadas. Si un plato lleva un alérgeno declarado, aviso claro y confirmación expresa antes de seguir. La nota de alergia viaja a cocina destacada, no escondida en comentarios.
+3 bis. **Consejo según gusto, alergias y presupuesto**: su Muse le aconseja como le conoce: qué le gusta, qué no puede comer y cuánto quiere gastar. «Algo ligero, sin gluten y por menos de 12 €» y Muse propone dos o tres opciones reales de la carta, con precio y tiempo, sin empujar lo más caro ni inventar platos. Si el presupuesto no llega, lo dice y propone alternativa más barata o otro restaurante. Gustos y alergias solo se guardan y usan con su permiso, y el restaurante no recibe su perfil de gustos: solo el pedido elegido y las alergias necesarias para cocinarlo.
+4. **Tiempo y precio sin sorpresa**: antes de confirmar, Muse dice tiempo estimado de recogida o entrega, total con IVA, gastos de envío si los hay y qué se paga ahora o en el local. El precio que confirma es el que cobra KANTADO; si cambia, se vuelve a confirmar.
+5. **Confirmación antes de pagar**: resumen completo en llano —restaurante, local, platos, extras, alérgenos, hora, total y forma de pago— y el cliente dice sí. Sin ese sí no hay pedido ni cobro. Muse nunca paga en silencio ni reutiliza una confirmación vieja para otro pedido.
+6. **Pago seguro**: pago online por pasarela certificada del restaurante o pago en el local si el local lo permite. KANTADO y Muse no ven ni guardan la tarjeta. Si el pago falla, no entra comanda como pagada y Muse lo dice claro.
+7. **Código de recogida**: al confirmar, código corto de recogida y estado del pedido (recibido, preparando, listo, entregado). El cliente lo enseña o lo dice en el local; entrega confirmando código para no dar el pedido a otro.
+8. **Seguimiento y aviso de cuándo salir**: su propio Muse sigue el pedido y le dice cómo va sin que tenga que preguntar: recibido, preparando, casi listo, listo. Y le avisa **cuándo salir de casa** para llegar justo cuando el pedido salga: cruza el tiempo real de cocina con lo que tarda en llegar, a pie o en coche si él comparte cómo va. «Sal en 5 minutos, tu pedido sale a las 14:20». Si cocina se retrasa, Muse retrasa también la salida y lo dice antes, para que no espere en la puerta ni llegue con la comida fría. Sin obligar a WhatsApp ni a otra app, aunque WhatsApp puede seguir como alternativa si el cliente lo prefiere.
+9. **Privacidad**: el restaurante recibe solo lo necesario para cocinar y entregar: pedido, nombre o alias de recogida, alergias declaradas y contacto si hace falta para ese pedido. No recibe el historial del cliente, sus otros restaurantes, su ubicación continua ni conversaciones con su Muse. Consentimiento claro para guardar preferencias o fidelización; sin consentimiento, pedido y nada más.
+10. **Cancelar y reclamar**: Muse enseña hasta cuándo se puede cancelar, qué se devuelve y cómo reclamar. Cancelación, devolución e incidencia quedan registradas para cliente y restaurante.
+
+**Tres MCP/API separados, sin mezclar**: MCP/API de **cliente** para pedir en restaurantes KANTADO, MCP de **gerente** para manejar el restaurante y MCP de **desarrollo/QA** para construir y probar. El cliente solo ve carta pública, disponibilidad, precios, tiempos y su propio pedido; nunca caja, personal, stock interno, costes ni datos de otros clientes o tenants. El gerente no ve conversaciones privadas del cliente con su Muse. Detalle técnico en `docs/arquitectura.md`.
+
 ## Personal: cuadro, fichaje y estaciones
 
 Decisión de Ángel (2026-12-27): «tambien mola el tema pesonal, entrada y salidas cuadro, estaciones etc». El personal no es un extra de administración: es parte del servicio. KANTADO debe decir en todo momento quién está, dónde está y cuánto cuesta el turno mientras vende.

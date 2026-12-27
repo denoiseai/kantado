@@ -17,6 +17,7 @@ Principio que manda sobre todo lo demás: **el restaurante vende aunque se caiga
 | Agente local | Raspberry Pi Zero 2 W por estación | Impresora térmica USB y datáfono certificado USB |
 | IA local OpenCode | Ordenador/servidor del local | Carta desde foto, previsión, avisos; datos sin salir |
 | MCP gerente | Junto al servidor | Manejar KANTADO desde Muse con permisos y auditoría |
+| MCP/API cliente | Junto al servidor, superficie pública separada | Que el cliente pida desde su propio Muse: carta, alérgenos, tiempo, pago, recogida y aviso de listo |
 
 En un solo ordenador (desarrollo y MVP) todo esto son procesos locales: Next.js, MongoDB local en Docker como replica set de un nodo, cola en el mismo proceso y agente simulado que imprime en pantalla o en PDF. La arquitectura no obliga a tener nube para empezar.
 
@@ -354,3 +355,43 @@ Nada de esto bloquea empezar: en un ordenador corre Next.js con MongoDB local en
 - Hardware real probado: Raspberry, impresora térmica, quiosco/tablet y datáfono en un restaurante de verdad.
 - Precio llano por local publicado, cuando coste real y primer restaurante lo validen.
 - Restaurante real probando el servicio completo antes de prometer producción.
+
+## 20. Cliente desde su propio Muse: MCP/API de cliente
+
+Ángel (2026-12-27): «Crees que podemos hacer que un cliente pida también a través de Muse y será atienda a través de su propio museo». Sí: el cliente habla con su propio Muse y su Muse pide a KANTADO. Es un canal más, como quiosco, QR u online propio, con la misma carta, stock, cocina, caja y fiscal. No es un sistema paralelo.
+
+### 20.1 Tres superficies MCP/API separadas
+
+- **MCP/API de cliente**: pública y limitada. Solo restaurantes/locales que acepten pedidos por Muse, carta pública, alérgenos, disponibilidad, precios finales, tiempos estimados, crear pedido, pagar, estado, código de recogida, cancelar según reglas y reclamar.
+- **MCP de gerente**: privado por persona/tenant/local, para manejar el restaurante (sección 19.7).
+- **MCP de desarrollo/QA**: para construir y probar KANTADO, sin datos reales de clientes ni restaurantes.
+
+Credenciales, herramientas, permisos y límites de velocidad separados. Un token de cliente nunca sirve para gerente; una herramienta de cliente no existe en el MCP de gerente y al revés. Los límites van en código del servidor, no en el prompt: aunque el modelo pida otra cosa, el servidor solo ejecuta operaciones de cliente sobre el tenant/local elegido y el pedido de ese cliente.
+
+### 20.2 Flujo de pedido
+
+1. **Descubrir**: restaurantes KANTADO cercanos o buscados, solo si el local ha activado el canal Muse. Horario, canales (recogida, mesa, domicilio si existe), tiempo estimado y pedido mínimo antes de empezar. Ubicación del cliente solo si él la comparte para buscar; no se guarda ubicación continua.
+2. **Carta**: foto, descripción, precio final con IVA en céntimos, extras, menús, alérgenos por plato y disponibilidad viva por stock/86. La carta que ve Muse es la misma que quiosco y online, con versión: si cambia mientras pide, KANTADO recalcula y Muse vuelve a enseñar diferencias.
+3. **Alérgenos**: pregunta por alergias si no están guardadas con consentimiento. Plato con alérgeno declarado = aviso claro y confirmación expresa. La alergia viaja en la comanda destacada a cocina y queda en el pedido; nunca se promete «sin trazas» si el local no lo garantiza.
+3 bis. **Consejo según gusto, alergias y presupuesto**: el consejo lo da el Muse del cliente con lo que sabe de él —gustos, alergias y presupuesto— sobre datos reales que devuelve KANTADO: carta, alérgenos, precio final, disponibilidad y tiempo. KANTADO no recibe el perfil de gustos ni el presupuesto como dato guardado: solo la consulta necesaria para responder (por ejemplo, platos sin un alérgeno y hasta un precio) y, al final, el pedido elegido con las alergias necesarias para cocinarlo. Nada de ranking pagado escondido: si un restaurante paga por destacar, se dice claro. El servidor valida que todo plato aconsejado existe, está disponible y cuesta lo que se enseñó.
+4. **Carrito y total**: platos, extras, notas, hora pedida, tiempo estimado, total con IVA y gastos de envío si los hay. El servidor recalcula precios, IVA, descuentos y disponibilidad; nunca se fía del total que diga el modelo.
+5. **Confirmación antes de pagar**: KANTADO devuelve un resumen cerrado con identificador y caducidad corta. El cliente confirma en su Muse ese resumen exacto. Sin confirmación registrada no se crea pedido pagado ni se cobra. Si cambia precio, plato, hora o total, resumen nuevo y confirmación nueva.
+6. **Pago**: pasarela certificada del restaurante con página/elementos del proveedor, o pago en local si el local lo permite. Ni Muse ni KANTADO ven ni guardan tarjeta. Webhook firmado e idempotente confirma; pedido no entra a cocina como pagado hasta confirmación, salvo pago en local marcado como tal.
+7. **Cocina y recogida**: pedido entra en cocina por estación con canal «Muse», código corto de recogida y estado (`recibido`, `preparando`, `listo`, `entregado`, `cancelado`). Entrega confirmando código.
+8. **Seguimiento y aviso de cuándo salir**: KANTADO avisa al Muse del cliente por el canal de retorno acordado (webhook/notificación de la integración) en cada cambio de estado: recibido, preparando, casi listo, listo, y también retraso, rechazo, cancelación o incidencia. Cada aviso lleva hora estimada de salida actualizada según cocina real. El Muse del cliente cruza esa hora con lo que tarda en llegar —a pie o en coche, solo si el cliente comparte cómo va y desde dónde, sin guardar ubicación continua en KANTADO— y le avisa cuándo salir para llegar justo: «sal en 5 minutos, tu pedido sale a las 14:20». Si cocina se retrasa, la hora de salida se mueve y se avisa antes. Si el canal de retorno falla, estado consultable por código y aviso alternativo solo con consentimiento (correo/WhatsApp).
+9. **Cancelar/reclamar**: reglas del local enseñadas antes de pagar (hasta cuándo, devolución completa o parcial). Cancelación y devolución por la misma pasarela, idempotentes y auditadas; reclamación llega al restaurante sin exponer conversaciones privadas.
+
+### 20.3 Privacidad y datos
+
+- El restaurante recibe lo mínimo: pedido, alias/nombre de recogida, alergias declaradas, hora y contacto solo si hace falta para ese pedido o entrega.
+- No recibe historial del cliente en otros restaurantes, conversaciones con su Muse, ubicación continua ni datos de pago.
+- Preferencias, alergias guardadas, fidelización y marketing solo con consentimiento separado y revocable. Sin consentimiento, datos del pedido y conservación fiscal/legal mínima.
+- Cada pedido lleva `tenantId`, `localId`, canal `muse-cliente`, identificador de cliente pseudónimo por tenant y UUID idempotente. Tests de aislamiento: un cliente no ve pedidos de otro, un tenant no ve clientes/pedidos de otro y el MCP de cliente no alcanza caja, personal, costes ni stock interno.
+- Registro de accesos y auditoría de confirmación, pago, cancelación y devolución sin guardar secretos ni tarjeta. RGPD: exportación y borrado del cliente compatibles con obligación fiscal.
+
+### 20.4 Límites y qué no prometer
+
+- No prometer canal Muse en producción hasta tener integración real con Muse probada, pago online validado, restaurantes reales activándolo y reglas de cancelación/devolución cerradas con gestoría.
+- Sin internet en el restaurante, los pedidos Muse ya aceptados siguen en cocina por copia local; pedidos nuevos desde fuera necesitan nube o servidor alcanzable. Si el local está sin conexión, Muse dice «no acepta pedidos ahora» en vez de prometer.
+- Tiempo estimado es estimación del local según cocina real, no garantía; si se retrasa, aviso antes de la hora prometida.
+- Comisión: pedido propio por Muse sin peaje por pedido de KANTADO, como el resto de canales propios; coste de pasarela y, si un día existe, coste de integración se dicen claros antes de activar el canal.

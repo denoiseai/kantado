@@ -135,3 +135,13 @@
 - MCP de gerente: separado de desarrollo/QA, identidad por persona/tenant/local, consultar/proponer/cambiar, confirmación explícita y auditoría completa, límites en código.
 - Despliegue/operación: Docker Compose en VPS UE y mismo Compose en un ordenador/local, copias cifradas fuera del servidor con restauración probada, observabilidad barata y avisos de sincronización, fiscal, copia, agente y pago.
 - Pendiente de validación externa o elección de Ángel: proveedor VPS/correo/WhatsApp, datáfono certificado y protocolo USB, pasarela online y comisiones, VERI*FACTU validado, hardware real, restaurante real y precio por local.
+
+## 2026-12-27 — Cliente pide desde su propio Muse
+
+- Ángel: el cliente también puede pedir a través de Muse y ser atendido desde su propio Muse.
+- Anotado en README, `docs/ideas.md` y `docs/arquitectura.md` (sección 20), con regla 28 en AGENTS: canal propio más, misma carta/stock/cocina/caja/fiscal que quiosco y online.
+- Flujo: elegir restaurante/local, carta viva con foto, precio final con IVA, extras y disponibilidad por stock; alérgenos antes de pagar con aviso si el plato lleva un alérgeno declarado y nota destacada a cocina; tiempo estimado y total completo sin sorpresa; confirmación explícita del resumen exacto antes de pagar, sin pago en silencio; pago por pasarela certificada o en local sin ver ni guardar tarjeta; código corto de recogida, estado y aviso de listo/retraso en su propio Muse; cancelar/reclamar con reglas enseñadas antes de pagar.
+- Privacidad: restaurante solo recibe pedido, alias de recogida, alergias y contacto necesario; no historial, ubicación continua ni conversaciones. Preferencias/fidelización solo con consentimiento.
+- MCP/API de cliente separado del MCP de gerente y del de desarrollo/QA: credenciales, herramientas, permisos y límites en código; cliente solo ve carta pública, disponibilidad, precios, tiempos y su pedido, con tests de aislamiento.
+- Cuándo: después del MVP quiosco/TPV/cocina, sobre pedidos online. No prometer producción hasta integración real con Muse, pago online validado y restaurante real activándolo.
+- Ángel añade: que Muse aconseje al cliente según gusto, alergias y presupuesto, siga el pedido y avise cuándo salir porque ya va a salir. Anotado en README, `docs/ideas.md`, `docs/arquitectura.md` sección 20 y regla 29 en AGENTS: consejo con opciones reales de la carta sin empujar lo más caro ni ranking pagado escondido, perfil del cliente sin pasar al restaurante, seguimiento recibido/preparando/casi listo/listo y aviso «sal en 5 minutos» cruzando hora de cocina con tiempo de llegada, actualizado si hay retraso.

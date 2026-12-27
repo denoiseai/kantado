@@ -12,6 +12,7 @@ Principio: todo junto, sin peaje por pantalla ni por pedido propio, abierto AGPL
 |---|---|---|
 | Gerente por Muse/MCP | MVP (consultas) y después (órdenes) | Entrar en paneles para preguntar y cambiar cosas |
 | Onboarding por fotos con Muse | MVP | Semanas de alta con técnico y formularios |
+| Cliente pide desde su propio Muse | Después (API/MCP cliente) | Instalar app de cada restaurante y aprender cada carta |
 | Carta viva con 86 automático por stock | MVP | Vender lo que ya no hay y enfadar al cliente |
 | Cocina ordenada por tiempo real y hora prometida | MVP | Comandas en orden de llegada que salen tarde |
 | Recogida con código y pantalla | MVP | Gritos, colas y pedidos equivocados |
@@ -50,6 +51,24 @@ El gerente pregunta y ordena hablando: «¿cuánto vendimos ayer?», «sube el m
 ### 2. Onboarding por fotos con Muse
 
 Alta hablando con Muse: entrevista al dueño, carta en foto/PDF, fotos de platos, logo y local ordenadas y recortadas, descripciones y alérgenos propuestos, mesas, estaciones, personal, impuestos, prueba de impresoras y datáfono, pedido de prueba completo y confirmación del dueño antes de activar. Detalle en el README.
+
+### 2 bis. Cliente pide desde su propio Muse
+
+Ángel (2026-12-27): el cliente pide a través de Muse y se le atiende desde su propio Muse. Es el canal que ningún TPV tiene: sin instalar la app de cada restaurante, hablando como siempre.
+
+- Carta viva con foto, precio final con IVA, extras, menús y disponibilidad real por stock; si algo se acaba, aviso y alternativa antes de cobrar.
+- Alérgenos por plato antes de pagar, pregunta por alergias y aviso claro si un plato lleva un alérgeno declarado. La alergia llega a cocina destacada.
+- **Consejo según gusto, alergias y presupuesto**: su Muse le conoce y propone dos o tres opciones reales de la carta que encajan con lo que le gusta, lo que no puede comer y lo que quiere gastar, con precio y tiempo. Sin empujar lo más caro ni inventar platos; si el presupuesto no llega, alternativa más barata u otro restaurante. Gustos y alergias solo con su permiso, y el restaurante no recibe su perfil: solo el pedido y las alergias necesarias.
+- Tiempo estimado y total completo antes de confirmar, con gastos de envío si los hay. Sin sorpresas.
+- **Confirmación explícita antes de pagar**: resumen en llano y sí del cliente. Sin sí no hay pedido ni cobro; nunca pago en silencio.
+- Pago por pasarela certificada o en el local; ni Muse ni KANTADO ven ni guardan la tarjeta.
+- Código corto de recogida y **seguimiento en su propio Muse**: recibido, preparando, casi listo, listo, sin tener que preguntar.
+- **Aviso de cuándo salir**: Muse cruza el tiempo real de cocina con lo que tarda el cliente en llegar y le dice «sal en 5 minutos, tu pedido sale a las 14:20». Si cocina se retrasa, retrasa la salida y avisa antes. Ni esperar en la puerta ni comida fría. Retrasos e incidencias también por ahí.
+- Privacidad: el restaurante solo recibe pedido, alias de recogida, alergias y contacto necesario para ese pedido. No historial, no ubicación continua, no conversaciones. Preferencias y fidelización solo con consentimiento.
+- Cancelación, devolución y reclamación desde el mismo Muse, con reglas claras antes de pagar.
+- **MCP/API de cliente separado** del MCP de gerente y del de desarrollo/QA: solo carta pública, disponibilidad, precios, tiempos y su pedido. Nada de caja, personal, costes ni otros clientes.
+
+Cuándo: después del MVP que vende en quiosco/TPV/cocina, sobre la API de pedidos online. No prometerlo hasta tener pago online validado, restaurantes reales en la nube y reglas de cancelación/devolución probadas.
 
 ### 3. Carta viva con 86 automático por stock
 
