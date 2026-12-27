@@ -98,3 +98,11 @@
 - Ángel preguntó si KANTADO cubre recetas, proveedores, ingredientes, etc.
 - Auditoría contra operación completa en `docs/ideas.md`: añadidos detalle de ingredientes, recetas/subrecetas, escandallos, producción, proveedores, compras, recepción, facturas proveedor, stock, mermas, mesas/reservas/eventos, canales/delivery/agregadores, caja/propinas/vales/devoluciones, clientes/RGPD, informes, hardware y seguridad/datos, con MVP/después.
 - Conclusión: mapa completo en papel; nada de esto está construido aún.
+
+## 2026-12-27 — Arquitectura de servidor y nube
+
+- Ángel: «falta especificar el servidor y el sistema en la nube no?». Especificado en `docs/arquitectura.md` y resumido en README.
+- Servidor Next.js único con API y PWA, Docker Compose igual en nube y local; PostgreSQL multitenant con tenant/local, RLS y tests de aislamiento; VPS UE barato para empezar, dominios por restaurante con HTTPS automático.
+- Offline por puesto con copia y cola UUID idempotente, estado visible y reglas de conflicto; agente Raspberry por estación para impresora térmica USB y datáfono certificado USB; cola de trabajos en PostgreSQL; tiempo real WebSocket/SSE cocina/recogida; archivos/fotos en objeto UE o disco local; correo/WhatsApp por cola con coste visible; observabilidad, seguridad y RGPD.
+- Copias cifradas fuera del servidor, restauración probada y salida con datos. Coste estimado: VPS arranque 5-15 €/mes en total, nube por local pocos euros o menos con volumen; precio llano por local.
+- Decisiones y alternativas marcadas sin bloquear MVP en un ordenador: separar API/Redis/base por tenant/Kubernetes solo si carga o cliente lo exige. Por decidir con prueba real: proveedor VPS/correo/WhatsApp, datáfono concreto y pasarela online.

@@ -151,6 +151,23 @@ En el **MVP**: gerente por Muse/MCP, onboarding por fotos, carta viva con 86 aut
 
 No se promete nube ni WhatsApp gratis para siempre, fiscal o pago sin validar, nóminas completas, repartidores propios ni producción sin restaurante real probándolo.
 
+## Servidor y nube
+
+Especificación completa en [`docs/arquitectura.md`](docs/arquitectura.md). Resumen:
+
+- **Servidor Next.js único** con API y PWA por puesto, en **Docker Compose**: mismo despliegue en nube y en local.
+- **PostgreSQL multitenant** con `tenant_id`/`local_id`, Row Level Security y tests de aislamiento. Cadena con varios locales e informes consolidados.
+- **Nube en VPS de la UE** barato para empezar, datos en Europa, escalar por pasos sin Kubernetes. Cada restaurante con su dominio (`nombre.kantado.app` o propio) y HTTPS automático.
+- **Offline de verdad**: copia y cola de operaciones con UUID en cada puesto; vende, imprime y ficha sin internet, sincroniza sin duplicar y enseña su estado.
+- **Agente local Raspberry** por estación para impresora térmica USB; datáfono certificado por USB, KANTADO manda importe y el terminal cobra.
+- **Cola de trabajos** en PostgreSQL (correo, WhatsApp, fiscal, informes, copias, fotos, IA) y **tiempo real** WebSocket/SSE para cocina y recogida.
+- **Archivos y fotos** en almacén de objetos UE o disco local, con direcciones firmadas por tenant.
+- **Copias cifradas fuera del servidor y restauración probada**, salida con datos en formatos abiertos.
+- **Observabilidad y seguridad**: estado por local, alertas de sincronización/cola/copia, RGPD, roles y auditoría también por MCP.
+- **Coste de nube por local**: pocos euros o menos con varios restaurantes en el mismo VPS; precio llano por local, sin peaje por pantalla ni por pedido propio.
+
+El MVP no espera a la nube: en un ordenador corre todo con un tenant, agente y datáfono simulados.
+
 ## Modelo: open source con nube de pago
 
 KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.
@@ -162,8 +179,9 @@ KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nub
 
 ### Por decidir
 
-- Base de datos: motor en nube, copia local en cada puesto y cómo sincronizan sin duplicar.
+- Proveedor VPS, correo y WhatsApp concretos, con precio cerrado.
 - Datáfono: proveedor certificado concreto y su protocolo USB.
+- Pasarela de pago online y su comisión en España.
 
 ## Base open source a evaluar
 
