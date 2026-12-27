@@ -51,6 +51,21 @@ Decisión de Ángel (2026-12-27): el gerente puede manejar KANTADO desde **Muse 
 - **Dos MCP separados**: el MCP de desarrollo/QA, para construir y probar KANTADO, y el MCP de gerente, para manejar el restaurante. No se mezclan permisos ni herramientas.
 - **Producción no depende de tokens gratuitos**: OpenCode y sus tokens gratuitos sirven para desarrollar; el restaurante en producción usa IA local o servicio pagado y estable.
 
+### Onboarding por Muse
+
+Decisión de Ángel (2026-12-27): la puesta en marcha de un restaurante nuevo también se hace hablando con **Muse**, no rellenando formularios eternos. Muse entrevista al dueño y deja el local listo para vender, paso a paso y en lenguaje llano:
+
+1. **Entrevista al dueño**: tipo de local, locales de la cadena, horarios, canales (sala, quiosco, recogida, domicilio) y cómo cobra hoy.
+2. **Carta y fotos**: el dueño sube la carta en foto o PDF y las fotos de los platos, el logo y el local. Muse ordena y recorta las fotos, las empareja con cada plato para quiosco y pedidos online, y propone platos, menús, extras, precios, descripciones y alérgenos. Nada se publica sin que el dueño lo revise: foto, descripción y alérgenos se confirman plato a plato.
+3. **Mesas y estaciones**: plano de mesas, barra, cocina y demás estaciones, con qué imprime cada una.
+4. **Personal**: empleados, roles, PIN y turnos iniciales, con fichaje de entrada y salida.
+5. **Impuestos y fiscal**: IVA por tipo de producto, datos de facturación y preparación VERI*FACTU. Lo fiscal se revisa con la gestoría antes de activar.
+6. **Impresoras y datáfono**: detección y prueba de cada impresora por su puente Raspberry y del datáfono certificado por USB, con ticket e importe de prueba.
+7. **Pedido de prueba completo**: de quiosco o TPV a cocina, cobro simulado o de prueba, ticket y código de recogida, como lo vivirá el cliente.
+8. **Revisión humana antes de activar**: el dueño ve el resumen completo —carta, precios, mesas, personal, impuestos y hardware— y confirma. Sin su sí, el restaurante no se activa ni vende.
+
+Cada paso deja registro de qué se configuró y quién lo confirmó, igual que el resto de cambios por MCP. El onboarding no promete alta fiscal ni pago real sin validación: prepara todo y deja claro qué falta firmar o validar fuera.
+
 ## Modelo: open source con nube de pago
 
 KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.

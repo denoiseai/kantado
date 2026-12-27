@@ -63,3 +63,10 @@
 - MCP de desarrollo/QA y MCP de gerente separados, sin mezclar permisos ni herramientas.
 - Producción no depende de tokens gratuitos: OpenCode para desarrollar; el restaurante, IA local o servicio pagado y estable.
 - Pendiente: diseñar herramientas MCP del gerente, modelo de permisos y registro de auditoría; no bloquea el MVP.
+
+## 2026-12-27 — Onboarding por Muse
+
+- Ángel: «tambien el onboarding hacerlo por muse mola».
+- Anotado en README y AGENTS: entrevista al dueño, carta en foto/PDF y fotos de platos, logo y local ordenadas/recortadas por Muse con descripciones y alérgenos propuestos y revisión humana, mesas y estaciones, personal, impuestos y preparación fiscal, prueba de impresoras/datáfono, pedido de prueba completo y revisión humana con confirmación del dueño antes de activar.
+- Cada paso con registro de qué se configuró y quién lo confirmó. Sin prometer alta fiscal ni pago real sin validación externa.
+- Pendiente: diseñar el flujo de entrevista y las herramientas MCP de onboarding; no bloquea el MVP.
