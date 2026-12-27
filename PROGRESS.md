@@ -172,3 +172,4 @@
 - Docker Compose con MongoDB replica set y app; CI gratuita con tests, typecheck y build.
 - Probado en local: 4 tests en verde, typecheck en verde, build Next en verde y humo real por HTTP de quiosco → pedido → cocina. Docker no estaba disponible en esta máquina, así que Compose queda escrito pero no ejecutado aquí.
 - Falta: login real con contraseña/PIN, offline, stock/recetas, personal, caja/arqueo, descuentos, impresora/datáfono, pago real, VERI*FACTU y restaurante real. No es producción.
+- Subido a GitHub en commit `0f8ff69`. El fichero `.github/workflows/ci.yml` quedó solo en local: GitHub devolvió 403 al crear el árbol con workflow, permiso de la integración. CI escrita, pendiente de subir cuando el permiso lo permita.
