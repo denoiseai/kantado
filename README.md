@@ -14,7 +14,7 @@ Decisión de Ángel (2026-12-27): todo se hace web, con **Next.js**. Una sola ap
 2. **TPV y comandero** (`/tpv`): caja, mesas, cobro partido, comandero móvil para camareros.
 3. **Pantalla de cocina** (`/cocina`): comandas por estación, tiempos, marcar listo, semáforo de espera.
 4. **Pedidos online** (`/pedidos`): web propia sin comisiones, recoger o domicilio, pago online, entra solo en cocina.
-5. **Personal** (`/personal`): empleados, roles y PIN, turnos, fichaje de entrada y salida conforme al registro horario en España, vacaciones y ausencias, ventas por empleado y coste laboral por turno. Sin nóminas completas en la primera fase.
+5. **Personal** (`/personal`): empleados, roles y PIN, cuadro de turnos visual por día, semana y local, fichaje de entrada, salida y pausas con PIN o QR conforme al registro horario en España, quién está ahora y en qué estación, cambios de estación durante el turno, alertas de falta, retraso y exceso de horas, vacaciones y ausencias, ventas por empleado, coste laboral en vivo contra ventas y exportación del registro horario. Sin nóminas completas en la primera fase. Detalle abajo, en «Personal: cuadro, fichaje y estaciones».
 6. **Administración** (`/admin`): carta, precios, IVA, inventario, escandallos, caja e informes.
 7. **Fiscal España** (módulo interno): VERI*FACTU, registros, QR y remisión a la AEAT.
 
@@ -66,13 +66,59 @@ Decisión de Ángel (2026-12-27): la puesta en marcha de un restaurante nuevo ta
 
 Cada paso deja registro de qué se configuró y quién lo confirmó, igual que el resto de cambios por MCP. El onboarding no promete alta fiscal ni pago real sin validación: prepara todo y deja claro qué falta firmar o validar fuera.
 
+## Personal: cuadro, fichaje y estaciones
+
+Decisión de Ángel (2026-12-27): «tambien mola el tema pesonal, entrada y salidas cuadro, estaciones etc». El personal no es un extra de administración: es parte del servicio. KANTADO debe decir en todo momento quién está, dónde está y cuánto cuesta el turno mientras vende.
+
+### Cuadro de turnos visual
+
+- Vista por **día, semana y local**, y consolidada de cadena: quién entra, quién sale, en qué estación y con qué rol.
+- Arrastrar turnos, copiar semana, plantilla de turno partido y de fin de semana, y huecos sin cubrir marcados en rojo antes de que duelan.
+- Cada empleado ve su cuadro en el móvil y pide cambio o ausencia desde ahí; el encargado aprueba con registro. Nadie se cambia el turno en silencio.
+- Vacaciones, bajas y ausencias en el mismo cuadro, para no planificar sobre gente que no viene.
+- Aviso si el cuadro deja una estación sola en hora punta o a una persona con demasiadas horas seguidas.
+
+### Entradas, salidas y pausas
+
+- **Fichaje con PIN o QR personal** en TPV, tablet de entrada o móvil: entrada, salida y pausas, con hora exacta y local.
+- Conforme al **registro horario en España**: registro diario, conservado y exportable para gestoría e inspección. Correcciones solo con motivo y registro de quién corrigió y qué había antes; nada de reescribir horas en silencio.
+- Si alguien olvida fichar la salida, KANTADO avisa al encargado y propone el cierre; lo confirma una persona.
+- Fichaje sin internet también: se guarda en el puesto y sincroniza al volver la conexión, sin perder ni duplicar.
+
+### Quién está ahora y en qué estación
+
+- Pantalla de **«quién está ahora»** por local: cocina, barra, sala, quiosco, caja y reparto, con foto o iniciales, rol y hora de entrada.
+- **Cambios de estación durante el turno** con un toque: de sala a barra, de cocina a reparto. Queda registrado quién estuvo dónde y cuándo, útil para ventas por empleado, anulaciones auditadas y para saber quién tocó qué.
+- Las comandas y la pantalla de cocina saben qué estaciones tienen gente: si no hay nadie en barra, avisa antes de que se acumulen bebidas.
+- En cadena, el gerente ve todos los locales: dónde falta gente y dónde sobra, para mover personal entre locales si el convenio y el contrato lo permiten.
+
+### Alertas
+
+- **Falta**: turno que empieza y la persona no ha fichado.
+- **Retraso**: fichaje tarde respecto al cuadro, con minutos.
+- **Exceso de horas**: día o semana por encima de lo pactado o del límite que fije el gerente, y descansos entre turnos demasiado cortos.
+- **Estación descubierta**: hora punta prevista sin nadie en cocina, barra o sala.
+- Alertas en pantalla y, si el gerente quiere, por Muse: «¿quién falta mañana?» y «avísame si cocina queda sola».
+
+### Coste laboral en vivo contra ventas
+
+- Junto a las ventas del turno: **coste de personal en vivo** y porcentaje sobre ventas, por local y consolidado.
+- Ejemplo en llano: «Llevas 420 € vendidos y 95 € de personal (23 %)».
+- Coste por hora de cada empleado configurable por el gerente o la gestoría, sin prometer nóminas completas: KANTADO enseña el coste operativo del turno, no sustituye la nómina ni el convenio.
+- Al cerrar, informe del turno: ventas, horas fichadas por persona y estación, coste, porcentaje y diferencias contra el cuadro.
+
+### Exportar registro horario
+
+- Exportación del registro horario por empleado, local y periodo en formatos abiertos para gestoría e inspección, junto con cuadro, ausencias y correcciones auditadas.
+- Salida con datos también en personal: si el restaurante se va, se lleva su registro completo.
+
 ## Ideas diferenciadoras
 
 Ángel (2026-12-27): «pues todo lo que se te ocurra». Mapa completo en [`docs/ideas.md`](docs/ideas.md), sin humo y con prioridad MVP/después.
 
 En el **MVP**: gerente por Muse/MCP, onboarding por fotos, carta viva con 86 automático por stock, cocina ordenada por tiempo real de preparación y hora prometida, recogida con código y pantalla, precio llano por local, salida con datos, modo corte de internet visible, caja ciega y arqueo, anti-robo con anulaciones y descuentos auditados, quiosco accesible con idiomas y alérgenos, API abierta de lectura y copias con restauración probada.
 
-**Después**: aviso al cliente por WhatsApp, reservas con control de no-show, fidelización sin app, escandallo vivo desde foto de factura de proveedor, compra sugerida, turnos según previsión con coste laboral en vivo, formación de empleados en la app, drive-thru/ventanilla, cocina central de cadena, marketplace de módulos open source, API completa, hardware barato certificado por nosotros y soporte por Muse con diagnóstico.
+**Después**: aviso al cliente por WhatsApp, reservas con control de no-show, fidelización sin app, escandallo vivo desde foto de factura de proveedor, compra sugerida, cuadro de turnos, fichaje y estaciones con coste laboral en vivo, formación de empleados en la app, drive-thru/ventanilla, cocina central de cadena, marketplace de módulos open source, API completa, hardware barato certificado por nosotros y soporte por Muse con diagnóstico.
 
 No se promete nube ni WhatsApp gratis para siempre, fiscal o pago sin validar, nóminas completas, repartidores propios ni producción sin restaurante real probándolo.
 

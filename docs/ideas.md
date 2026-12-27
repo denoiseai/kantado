@@ -25,7 +25,7 @@ Principio: todo junto, sin peaje por pantalla ni por pedido propio, abierto AGPL
 | Anti-robo: anulaciones y descuentos auditados | MVP | Robos por anulación y descuento sin rastro |
 | Escandallo vivo con factura de proveedor en foto | Después | Costes viejos y platos que pierden sin saberlo |
 | Compra sugerida | Después | Quedarse sin género o tirar comida |
-| Turnos según previsión y coste laboral en vivo | Después | Personal de más o de menos en cada turno |
+| Personal: cuadro, fichaje, estaciones y coste en vivo | MVP (cuadro/fichaje/estaciones) y después (previsión) | No saber quién está, dónde, ni cuánto cuesta el turno |
 | Formación de empleados en la app | Después | Enseñar el TPV a cada persona nueva |
 | Accesibilidad del quiosco: idiomas y alérgenos | MVP | Clientes que no pueden pedir solos |
 | Drive-thru / ventanilla | Después | Canal de cadena grande para locales pequeños |
@@ -102,6 +102,19 @@ API documentada para leer ventas, carta y pedidos, para gestoría, web propia y 
 
 Copia automática de los datos del tenant y prueba periódica de restauración en un entorno de prueba: la copia vale solo si restaura. Aviso al gerente si la última copia buena es vieja. En local, copia en el propio equipo y opción de copia externa cifrada.
 
+### 14. Personal: cuadro, fichaje y estaciones
+
+Ángel (2026-12-27): «tambien mola el tema pesonal, entrada y salidas cuadro, estaciones etc». Detalle completo en el README, sección «Personal: cuadro, fichaje y estaciones». En resumen:
+
+- **Cuadro visual** por día, semana y local, consolidado de cadena: arrastrar turnos, copiar semana, huecos sin cubrir en rojo, vacaciones y ausencias en el mismo cuadro, y el empleado ve su turno y pide cambios desde el móvil con aprobación registrada.
+- **Entradas, salidas y pausas** con PIN o QR, conforme al registro horario en España, también sin internet. Correcciones con motivo y auditoría; olvido de salida avisado, no cerrado en silencio.
+- **Quién está ahora y en qué estación**: cocina, barra, sala, quiosco, caja y reparto, con cambios de estación durante el turno registrados. Cocina y comandas saben qué estaciones tienen gente.
+- **Alertas**: falta, retraso, exceso de horas, descanso corto entre turnos y estación descubierta en hora punta. También preguntable por Muse.
+- **Coste laboral en vivo contra ventas**, por local y consolidado, con informe de cierre de turno. Sin prometer nóminas completas.
+- **Exportar registro horario** por empleado, local y periodo para gestoría e inspección.
+
+MVP: cuadro, fichaje, quién está dónde, alertas básicas, coste en vivo y exportación. Después: turnos propuestos según previsión de ventas, con el gerente confirmando siempre.
+
 ## Después: cuando el MVP ya vende
 
 ### 14. Aviso al cliente por WhatsApp
@@ -124,9 +137,9 @@ Foto o PDF de la factura del proveedor y KANTADO propone precios nuevos por ingr
 
 Con ventas, stock, escandallos y previsión, KANTADO propone el pedido al proveedor: qué, cuánto y para cuándo, sin pasarse de lo que se tira. El encargado revisa y envía. Nada de compra automática sin humano.
 
-### 19. Turnos según previsión y coste laboral en vivo
+### 19. Turnos según previsión (sobre el módulo de personal)
 
-Previsión de ventas por día y franja para proponer turnos, y coste laboral del turno en vivo junto a las ventas: «llevas 420 € vendidos y 95 € de personal». El gerente decide; KANTADO no impone turnos ni sustituye el convenio ni la ley de registro horario.
+Con el cuadro, el fichaje y las estaciones del MVP ya funcionando, la previsión de ventas por día y franja propone turnos y avisa de personal de más o de menos antes del servicio. El gerente decide y confirma; KANTADO no impone turnos ni sustituye el convenio ni la ley de registro horario.
 
 ### 20. Formación de empleados en la app
 
@@ -164,6 +177,6 @@ El gerente describe el fallo a Muse y Muse mira el diagnóstico del puesto: cone
 
 ## Orden sugerido
 
-1. MVP que vende: quiosco, TPV, cocina por hora prometida, carta viva con 86, recogida con código, caja ciega, anti-robo auditado, modo corte visible, accesibilidad, onboarding por fotos, consultas del gerente por Muse, API de lectura, copias probadas, precio llano y salida con datos.
-2. Después, por dolor del restaurante real: WhatsApp, reservas con no-show, fidelización sin app, escandallo vivo, compra sugerida, turnos con previsión y coste en vivo, formación en la app y soporte por Muse.
+1. MVP que vende: quiosco, TPV, cocina por hora prometida, carta viva con 86, recogida con código, personal con cuadro, fichaje, estaciones y coste en vivo, caja ciega, anti-robo auditado, modo corte visible, accesibilidad, onboarding por fotos, consultas del gerente por Muse, API de lectura, copias probadas, precio llano y salida con datos.
+2. Después, por dolor del restaurante real: WhatsApp, reservas con no-show, fidelización sin app, escandallo vivo, compra sugerida, turnos propuestos según previsión, formación en la app y soporte por Muse.
 3. Cadena y ecosistema: ventanilla, cocina central, marketplace de módulos y hardware certificado.
