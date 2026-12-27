@@ -6,15 +6,27 @@ Software de restaurante tipo cadena de comida rápida, hecho sobre base open sou
 
 Que un restaurante pequeño tenga lo que tiene una cadena grande: el cliente pide y paga solo, la cocina ve la comanda al instante, el empleado cobra sin fricción y el dueño sabe qué vende, qué gasta y qué le queda.
 
-## Módulos
+## Tecnología: todo web con Next.js
 
-1. **Quiosco de autopedido** (`apps/kiosko`): carta con fotos, menús, extras, alérgenos, pago con tarjeta y código de recogida.
-2. **TPV y comandero** (`apps/tpv`): caja, mesas, cobro partido, comandero móvil para camareros, funciona sin internet.
-3. **Pantalla de cocina** (`apps/cocina`): comandas por estación, tiempos, marcar listo, semáforo de espera.
-4. **Pedidos online** (`apps/pedidos-web`): web propia sin comisiones, recoger o domicilio, pago online, entra solo en cocina.
-5. **Núcleo** (`packages/nucleo`): carta, precios, IVA, pedidos, inventario, escandallos, caja e informes.
-6. **Fiscal España** (`packages/fiscal-verifactu`): VERI*FACTU, registros, QR y remisión a la AEAT.
-7. **Personal** (`apps/personal`): empleados, roles y PIN, turnos, fichaje de entrada y salida conforme al registro horario en España, vacaciones y ausencias, ventas por empleado y coste laboral por turno. Sin nóminas completas en la primera fase.
+Decisión de Ángel (2026-12-27): todo se hace web, con **Next.js**. Una sola aplicación web, no una app distinta por puesto. Cada puesto es una ruta/pantalla de la misma app, con su rol y su PIN:
+
+1. **Quiosco de autopedido** (`/kiosko`): carta con fotos, menús, extras, alérgenos, pago con tarjeta y código de recogida.
+2. **TPV y comandero** (`/tpv`): caja, mesas, cobro partido, comandero móvil para camareros.
+3. **Pantalla de cocina** (`/cocina`): comandas por estación, tiempos, marcar listo, semáforo de espera.
+4. **Pedidos online** (`/pedidos`): web propia sin comisiones, recoger o domicilio, pago online, entra solo en cocina.
+5. **Personal** (`/personal`): empleados, roles y PIN, turnos, fichaje de entrada y salida conforme al registro horario en España, vacaciones y ausencias, ventas por empleado y coste laboral por turno. Sin nóminas completas en la primera fase.
+6. **Administración** (`/admin`): carta, precios, IVA, inventario, escandallos, caja e informes.
+7. **Fiscal España** (módulo interno): VERI*FACTU, registros, QR y remisión a la AEAT.
+
+**PWA instalable**: la misma web se instala como app en quiosco, tablet de cocina, TPV y móvil del camarero, sin tiendas de aplicaciones.
+
+**Local primero**: la app corre en el local del restaurante y vende sin internet. Quiosco, TPV y cocina no paran porque se caiga la red. La base de datos local manda en el servicio; lo online (pedidos web, informes fuera, remisión fiscal) sincroniza cuando vuelve la conexión, sin perder ni duplicar pedidos.
+
+### Por decidir
+
+- Base de datos: motor local y cómo sincroniza con la nube.
+- Impresoras térmicas: cómo imprime tickets y comandas desde la web (red local, USB o puente local).
+- Datáfono: proveedor y cómo se cobra con tarjeta en quiosco y TPV.
 
 ## Base open source a evaluar
 

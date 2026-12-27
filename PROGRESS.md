@@ -23,3 +23,10 @@
 - Ángel aprobó que KANTADO sea open source público bajo AGPL-3.0.
 - Añadido `LICENSE` con el texto completo de la GNU Affero General Public License v3.0 y mención en el README.
 - Ángel añadió que es importante que lleve el personal también: módulo Personal en el README con empleados, roles y PIN, turnos, fichaje de entrada/salida conforme al registro horario en España, vacaciones/ausencias, ventas por empleado y coste laboral por turno. Sin prometer nóminas completas en la primera fase.
+
+## 2026-12-27 — Todo web con Next.js
+
+- Ángel propuso: «todo lo vamos a hacer web propongo next.js». Decisión anotada en README y AGENTS.
+- Una sola aplicación web Next.js, PWA instalable, rutas por puesto: `/kiosko`, `/tpv`, `/cocina`, `/pedidos`, `/personal`, `/admin`. Sin apps nativas separadas.
+- Local primero: corre en el restaurante, vende sin internet, base de datos local manda en el servicio y sincroniza cuando vuelve la conexión.
+- Por decidir: base de datos y sincronización, impresoras térmicas desde la web y datáfono/proveedor de pago con tarjeta.
