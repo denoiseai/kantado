@@ -10,7 +10,7 @@ Principio que manda sobre todo lo demás: **el restaurante vende aunque se caiga
 |---|---|---|
 | App web Next.js (PWA) | Nube y copia local en cada puesto | Quiosco, TPV/comandero, cocina, pedidos, personal, admin, calidad |
 | Servidor KANTADO (API) | Nube (VPS UE) o local | Reglas de negocio, pedidos, caja, fiscal, informes, MCP de gerente |
-| PostgreSQL | Junto al servidor | Datos de todos los tenants, con aislamiento |
+| MongoDB | Junto al servidor | Única base principal: datos de todos los tenants, con aislamiento |
 | Cola de trabajos | Junto al servidor | Correo, WhatsApp, fiscal, informes, copias, IA |
 | Tiempo real | Servidor → puestos | Cocina, recogida, quién está dónde, estado de pedidos |
 | Archivos (fotos) | Almacén de objetos UE o disco local | Fotos de platos, carta, albaranes, facturas, APPCC |
@@ -18,7 +18,7 @@ Principio que manda sobre todo lo demás: **el restaurante vende aunque se caiga
 | IA local OpenCode | Ordenador/servidor del local | Carta desde foto, previsión, avisos; datos sin salir |
 | MCP gerente | Junto al servidor | Manejar KANTADO desde Muse con permisos y auditoría |
 
-En un solo ordenador (desarrollo y MVP) todo esto son procesos locales: Next.js, PostgreSQL o SQLite de desarrollo, cola en el mismo proceso y agente simulado que imprime en pantalla o en PDF. La arquitectura no obliga a tener nube para empezar.
+En un solo ordenador (desarrollo y MVP) todo esto son procesos locales: Next.js, MongoDB local en Docker como replica set de un nodo, cola en el mismo proceso y agente simulado que imprime en pantalla o en PDF. La arquitectura no obliga a tener nube para empezar.
 
 ## 2. Servidor: Next.js
 
@@ -30,24 +30,31 @@ En un solo ordenador (desarrollo y MVP) todo esto son procesos locales: Next.js,
 
 Alternativa considerada: servidor separado (NestJS/Fastify) + front Next.js. Se descarta para empezar: dos despliegues, más coste y más lío. Si el tiempo real o la carga lo piden, se separa después sin cambiar la app de los puestos.
 
-## 3. Base de datos: PostgreSQL multitenant
+## 3. Base de datos: MongoDB, todo Mongo
 
-- **PostgreSQL** como única base principal, en nube y en instalación local seria. SQLite solo para desarrollo en un ordenador y para la copia local de cada puesto.
-- **Multitenant en una sola base**, con `tenant_id` y `local_id` en cada tabla de negocio. Aislamiento doble:
-  1. La API filtra siempre por tenant/local del usuario autenticado; ningún parámetro del cliente puede cambiar de tenant.
-  2. Row Level Security de PostgreSQL como segunda barrera: aunque una consulta se despiste, la base no devuelve filas de otro tenant.
-- **Tests de aislamiento obligatorios**: tenant A no ve, no toca y no adivina datos de tenant B; cadena ve sus locales y solo los suyos.
-- **Cadena y locales**: tenant = cuenta/cadena; local = restaurante físico. Carta y precios compartidos o por local; personal, caja, stock y APPCC por local; informes por local y consolidados.
-- **Historial que no se reescribe**: pedidos, cobros, fichaje, APPCC y fiscal son registros con correcciones auditadas, no filas que se editan en silencio.
-- **Migraciones versionadas** en el repo; actualizar la nube y una instalación local es el mismo procedimiento.
+Decisión de Ángel (2026-12-27): «Yo pondría todo mongo». **MongoDB es la única base de datos principal**, en nube y en instalación local. Nada de PostgreSQL ni de segunda base para dinero o stock. La copia que guarda cada puesto en el navegador (IndexedDB) es caché y cola offline del puesto, no otra base principal: al sincronizar, manda MongoDB.
 
-Alternativas: una base por tenant (aislamiento máximo, coste y mantenimiento por restaurante; solo si un cliente grande lo exige y lo paga) y MySQL/MariaDB (válida, pero PostgreSQL da RLS y mejor trabajo con JSON y colas).
+Mongo encaja con carta, menús, modificadores, pedidos y documentos que cambian por local. Pero dinero, stock y multitenant no se dejan a la flexibilidad: se ponen salvaguardas obligatorias desde el primer día.
+
+### Salvaguardas obligatorias
+
+- **Multitenant en cada documento**: todo documento de negocio lleva `tenantId` y, cuando es de un restaurante concreto, `localId`. Sin excepción: carta, pedidos, cobros, stock, personal, fichaje, APPCC, fiscal, archivos y auditoría. Lo compartido por cadena lleva `tenantId` y lista de locales o `localId: null` explícito, nunca ausente por despiste.
+- **Índices compuestos que empiezan por tenant**: por ejemplo `{ tenantId: 1, localId: 1, estado: 1, creadoEn: -1 }`. Los índices únicos también incluyen tenant: `{ tenantId: 1, localId: 1, codigo: 1 }` único, para que dos restaurantes puedan tener el mismo código sin chocarse y uno no pueda pisar al otro.
+- **Aislamiento sin RLS**: MongoDB no tiene Row Level Security como PostgreSQL, así que el aislamiento lo impone una única capa de acceso a datos en el servidor. Esa capa añade `tenantId`/`localId` desde la sesión autenticada a cada consulta y escritura; ningún parámetro del cliente puede cambiar de tenant. Prohibido consultar colecciones de negocio fuera de esa capa. **Tests de aislamiento obligatorios**: tenant A no ve, no toca, no borra y no adivina datos de tenant B, ni por API, ni por MCP, ni por identificador directo; la cadena ve sus locales y solo los suyos.
+- **Validación de esquema en dos sitios**: validadores `$jsonSchema` en cada colección de MongoDB y validación en el servidor antes de guardar. Campos obligatorios, tipos, estados permitidos y rangos se comprueban en la base, no solo en la pantalla. Esquemas y migraciones versionados en el repo; actualizar nube y local es el mismo procedimiento.
+- **Dinero en céntimos enteros**: precios, IVA, descuentos, propinas y cobros como enteros de céntimos (`precioCentimos`), nunca decimales flotantes. Cantidades de ingredientes en unidades enteras mínimas (gramos, mililitros, unidades). Cada cobro deja registro y el total se recalcula en servidor.
+- **Transacciones Mongo para lo que no puede quedar a medias**: cobrar un pedido, descontar stock, cerrar caja, anular con auditoría y registrar fiscal van en transacción multidocumento. Para eso MongoDB corre como **replica set** también en local y en el MVP: un nodo en un ordenador o VPS pequeño, tres nodos cuando haya volumen. Escrituras serias con `writeConcern: majority`.
+- **Actualizaciones atómicas e idempotencia**: stock se descuenta con actualización condicional atómica (solo si hay suficiente) dentro de la transacción; cada operación offline lleva UUID único con índice único por tenant, así reintentar no duplica pedidos ni cobros.
+- **Historial que no se reescribe**: pedidos, cobros, fichaje, APPCC y fiscal son documentos con correcciones auditadas, no documentos que se editan en silencio.
+- **Cadena y locales**: tenant = cuenta/cadena; local = restaurante físico. Carta y precios compartidos o por local; personal, caja, stock y APPCC por local; informes por local y consolidados con agregaciones siempre filtradas por `tenantId`.
+
+Alternativa considerada y descartada por Ángel: PostgreSQL multitenant con RLS. Daba aislamiento en la propia base y transacciones relacionales; a cambio, carta/pedidos flexibles costaban más. Con todo Mongo, el precio es disciplina: capa única de acceso, validadores, índices compuestos y tests de aislamiento no son opcionales. Una base Mongo por tenant solo si un cliente grande lo exige y lo paga.
 
 ## 4. Nube: VPS en la UE, barato para empezar
 
-- **Un VPS en la UE** (Hetzner u equivalente europeo) con **Docker Compose**: Next.js, PostgreSQL, cola, tiempo real y proxy HTTPS con certificados automáticos. Nada de Kubernetes para empezar: caro de operar y no hace falta.
+- **Un VPS en la UE** (Hetzner u equivalente europeo) con **Docker Compose**: Next.js, MongoDB (replica set), cola, tiempo real y proxy HTTPS con certificados automáticos. Nada de Kubernetes para empezar: caro de operar y no hace falta.
 - Datos en la **UE** por RGPD y latencia: restaurantes en España, servidor en Europa.
-- **Escalar por pasos**: VPS pequeño → VPS mayor → separar PostgreSQL → segundo servidor de app tras balanceador. Cada paso solo cuando las métricas lo pidan.
+- **Escalar por pasos**: VPS pequeño → VPS mayor → replica set MongoDB de tres nodos → segundo servidor de app tras balanceador. Sharding por `tenantId` solo si un volumen enorme lo pide, no antes. Cada paso solo cuando las métricas lo pidan.
 - **Instalación local igual que la nube**: el mismo Docker Compose en un mini PC o Pi 5 del restaurante, con un tenant. Quien se lo monta, usa el mismo sistema; quien paga nube, no toca nada.
 - **Actualizaciones**: imagen versionada, despliegue con vuelta atrás a la versión anterior si algo falla, y aviso en horas sin servicio, nunca en plena comida.
 
@@ -62,7 +69,7 @@ Coste orientativo de arranque: VPS UE pequeño unos 5-15 €/mes para los primer
 
 ## 6. Copias de seguridad y restauración
 
-- **Copia diaria automática** de PostgreSQL y archivos, guardada fuera del VPS, en almacenamiento UE, cifrada. Retención mínima 30 días.
+- **Copia diaria automática** de MongoDB (`mongodump` o copia del volumen con el oplog para volver a un momento concreto) y archivos, guardada fuera del VPS, en almacenamiento UE, cifrada. Retención mínima 30 días.
 - **Copia antes de cada actualización** y antes de migraciones.
 - **Restauración probada**, no prometida: ensayo periódico de restaurar en un servidor vacío y comprobar que un restaurante entra, ve su carta y cobra un pedido de prueba. Copia sin restauración probada no es copia.
 - **Salida con datos**: el restaurante exporta carta, clientes, ventas, personal, registro horario y APPCC en formatos abiertos, y puede llevarse una copia completa para autoalojarse. Sin rehenes.
@@ -90,12 +97,12 @@ Reglas de conflicto simples y escritas: el cobro ya hecho manda sobre el precio 
 
 ## 9. Colas de pedidos y trabajos
 
-- **Cola en PostgreSQL** para empezar (sin Redis obligatorio): trabajos con reintentos y registro de error.
+- **Cola en MongoDB** para empezar (sin Redis obligatorio): colección de trabajos reclamados con actualización atómica (`findOneAndUpdate`), reintentos y registro de error. Cada trabajo lleva `tenantId`/`localId`.
 - Trabajos: enviar correo y WhatsApp, remisión fiscal VERI*FACTU, generar informes y exportaciones, copias, procesar fotos, previsiones IA y avisos al gerente.
 - Pedido online que entra en hora punta no espera al correo de confirmación: primero cocina, después avisos.
 - Trabajo que falla queda visible con causa y botón de reintentar; nada de fallos en silencio, sobre todo fiscal y cobros.
 
-Alternativa después: Redis/BullMQ si la cola en PostgreSQL se queda corta. No antes.
+Alternativa después: Redis/BullMQ si la cola en MongoDB se queda corta. No antes.
 
 ## 10. Tiempo real en cocina y recogida
 
@@ -128,7 +135,7 @@ Alternativa después: Redis/BullMQ si la cola en PostgreSQL se queda corta. No a
 ## 14. Seguridad
 
 - HTTPS en todo, contraseñas con hash fuerte, PIN de puesto con límite de intentos y bloqueo, sesiones caducables y cierre remoto de un puesto robado.
-- Aislamiento multitenant en API y RLS en PostgreSQL, con tests. Roles por tenant/local y confirmación para precios, carta, personal y dinero, también por MCP.
+- Aislamiento multitenant en la capa única de acceso a MongoDB (`tenantId`/`localId` desde la sesión, índices compuestos, validadores de esquema), con tests obligatorios de que un tenant no ve ni toca datos de otro. Roles por tenant/local y confirmación para precios, carta, personal y dinero, también por MCP.
 - Secretos fuera del repo, claves por agente local y por integración, rotación posible sin parar el restaurante.
 - RGPD: datos en UE, minimización, consentimientos, exportación y borrado, registro de accesos a datos personales y contrato de encargado para la nube alojada.
 - Pago: datáfono certificado y pasarela online certificada; KANTADO no procesa ni guarda tarjetas.
@@ -155,17 +162,17 @@ Conclusión: la nube por local cuesta pocos euros o menos cuando hay varios rest
 **Decidido**
 
 - Next.js único, PWA, API en el mismo proyecto.
-- PostgreSQL multitenant con `tenant_id`/`local_id`, RLS y tests de aislamiento.
+- MongoDB como única base principal, multitenant con `tenantId`/`localId` en cada documento, índices compuestos, validadores de esquema, transacciones para dinero/stock, dinero en céntimos enteros y tests de aislamiento.
 - Docker Compose en VPS UE para nube y mismo Compose para local.
 - Offline con copia y cola por puesto, UUID idempotente y estado visible.
 - Agente Raspberry por estación para impresora; datáfono certificado USB.
-- Cola en PostgreSQL, tiempo real WebSocket/SSE, archivos S3 UE o disco local.
+- Cola en MongoDB, tiempo real WebSocket/SSE (change streams de MongoDB pueden alimentar avisos internos), archivos S3 UE o disco local.
 - Copias cifradas fuera del servidor y restauración probada.
 
 **Alternativas si hace falta, no antes**
 
 - Separar servidor API o tiempo real si la carga lo pide.
-- Redis para cola/tiempo real si PostgreSQL se queda corto.
+- Redis para cola/tiempo real si MongoDB se queda corto.
 - Base por tenant para cliente grande que lo exija y pague.
 - Kubernetes o nube gestionada cara solo con volumen que lo justifique.
 - Sensores APPCC automáticos y hardware certificado por nosotros después del MVP.
@@ -175,11 +182,11 @@ Conclusión: la nube por local cuesta pocos euros o menos cuando hay varios rest
 - Proveedor VPS y de correo/WhatsApp concretos, con precio cerrado.
 - Datáfono certificado concreto y protocolo USB.
 - Pasarela de pago online y su comisión en España.
-- Si la copia local del puesto usa SQLite o IndexedDB según navegador del quiosco.
+- Detalle de la copia local del puesto en IndexedDB según navegador del quiosco (caché offline, no base principal).
 
 ## 17. MVP en un ordenador
 
-Nada de esto bloquea empezar: en un ordenador corre Next.js con PostgreSQL local o SQLite de desarrollo, un tenant, un local, carta de prueba, agente y datáfono simulados, cola en el mismo proceso y archivos en disco. Quiosco + TPV + cocina vendiendo en local es la primera prueba; la nube multitenant se enciende cuando haya segundo restaurante o primer cliente de pago.
+Nada de esto bloquea empezar: en un ordenador corre Next.js con MongoDB local en Docker como replica set de un nodo, un tenant, un local, carta de prueba, agente y datáfono simulados, cola en el mismo proceso y archivos en disco. Quiosco + TPV + cocina vendiendo en local es la primera prueba; la nube multitenant se enciende cuando haya segundo restaurante o primer cliente de pago.
 
 ## 18. Captación: la nube la publicamos nosotros para coger clientes
 

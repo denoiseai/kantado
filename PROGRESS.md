@@ -103,7 +103,7 @@
 
 - Ángel: «falta especificar el servidor y el sistema en la nube no?». Especificado en `docs/arquitectura.md` y resumido en README.
 - Servidor Next.js único con API y PWA, Docker Compose igual en nube y local; PostgreSQL multitenant con tenant/local, RLS y tests de aislamiento; VPS UE barato para empezar, dominios por restaurante con HTTPS automático.
-- Offline por puesto con copia y cola UUID idempotente, estado visible y reglas de conflicto; agente Raspberry por estación para impresora térmica USB y datáfono certificado USB; cola de trabajos en PostgreSQL; tiempo real WebSocket/SSE cocina/recogida; archivos/fotos en objeto UE o disco local; correo/WhatsApp por cola con coste visible; observabilidad, seguridad y RGPD.
+- Offline por puesto con copia y cola UUID idempotente, estado visible y reglas de conflicto; agente Raspberry por estación para impresora térmica USB y datáfono certificado USB; cola de trabajos en PostgreSQL; tiempo real WebSocket/SSE cocina/recogida; (base de datos sustituida después por MongoDB, ver «Todo Mongo» abajo) archivos/fotos en objeto UE o disco local; correo/WhatsApp por cola con coste visible; observabilidad, seguridad y RGPD.
 - Copias cifradas fuera del servidor, restauración probada y salida con datos. Coste estimado: VPS arranque 5-15 €/mes en total, nube por local pocos euros o menos con volumen; precio llano por local.
 - Decisiones y alternativas marcadas sin bloquear MVP en un ordenador: separar API/Redis/base por tenant/Kubernetes solo si carga o cliente lo exige. Por decidir con prueba real: proveedor VPS/correo/WhatsApp, datáfono concreto y pasarela online.
 
@@ -112,3 +112,9 @@
 - Ángel aclara: el servidor en la nube lo publicamos nosotros para coger clientes.
 - Añadido a `docs/arquitectura.md` y README: web pública KANTADO, demo tocable con tenant ficticio, alta de restaurante y prueba, planes llanos por local sin peaje por pantalla ni pedido propio, onboarding por Muse como captación y soporte en español con diagnóstico.
 - Sin prometer precios cerrados aún: precio por local se publica cuando coste real y restaurante real lo validen. Extras visibles aparte: WhatsApp por mensaje, pasarela, hardware e instalación.
+
+## 2026-12-27 — Todo Mongo
+
+- Ángel decide: «Yo pondría todo mongo». Cambiada la arquitectura: **MongoDB es la única base principal**, sustituye a la propuesta anterior de PostgreSQL. Actualizados `docs/arquitectura.md`, README y AGENTS.
+- Salvaguardas anotadas como obligatorias: `tenantId`/`localId` en cada documento, índices compuestos por tenant (únicos incluidos), capa única de acceso que impone el tenant desde la sesión, validadores `$jsonSchema` y validación en servidor, transacciones Mongo con replica set (también en local/MVP) para dinero, stock, caja y fiscal, dinero en céntimos enteros, UUID idempotente único por tenant, cola de trabajos en MongoDB, copias `mongodump`/oplog fuera del servidor con restauración probada, offline/sincronización por puesto sin duplicar y tests de aislamiento entre tenants.
+- La copia del puesto en IndexedDB queda como caché/cola offline, no como segunda base principal.

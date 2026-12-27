@@ -29,6 +29,8 @@ El servidor es **multitenant**: cada restaurante/local es un tenant aislado, con
 
 Seguridad: ningún tenant ve datos de otro. El aislamiento entre tenants se prueba con tests, no se da por hecho.
 
+**Todo Mongo**: decisión de Ángel (2026-12-27), MongoDB es la única base principal. Cada documento lleva `tenantId`/`localId`, índices compuestos por tenant, validación de esquema, transacciones Mongo para dinero y stock, y dinero en céntimos enteros. Detalle en `docs/arquitectura.md`.
+
 **Varios restaurantes**: una cuenta o cadena puede tener varios restaurantes/locales. Carta y precios por local o compartidos entre locales, personal por local, e informes por local y consolidados de toda la cadena.
 
 ## IA útil, local con OpenCode
@@ -156,11 +158,11 @@ No se promete nube ni WhatsApp gratis para siempre, fiscal o pago sin validar, n
 Especificación completa en [`docs/arquitectura.md`](docs/arquitectura.md). Resumen:
 
 - **Servidor Next.js único** con API y PWA por puesto, en **Docker Compose**: mismo despliegue en nube y en local.
-- **PostgreSQL multitenant** con `tenant_id`/`local_id`, Row Level Security y tests de aislamiento. Cadena con varios locales e informes consolidados.
+- **MongoDB como única base principal** («todo mongo», decisión de Ángel): `tenantId`/`localId` en cada documento, índices compuestos, validadores de esquema, transacciones para dinero/stock, dinero en céntimos enteros y tests de aislamiento. Cadena con varios locales e informes consolidados.
 - **Nube en VPS de la UE** barato para empezar, datos en Europa, escalar por pasos sin Kubernetes. Cada restaurante con su dominio (`nombre.kantado.app` o propio) y HTTPS automático.
 - **Offline de verdad**: copia y cola de operaciones con UUID en cada puesto; vende, imprime y ficha sin internet, sincroniza sin duplicar y enseña su estado.
 - **Agente local Raspberry** por estación para impresora térmica USB; datáfono certificado por USB, KANTADO manda importe y el terminal cobra.
-- **Cola de trabajos** en PostgreSQL (correo, WhatsApp, fiscal, informes, copias, fotos, IA) y **tiempo real** WebSocket/SSE para cocina y recogida.
+- **Cola de trabajos** en MongoDB (correo, WhatsApp, fiscal, informes, copias, fotos, IA) y **tiempo real** WebSocket/SSE para cocina y recogida.
 - **Archivos y fotos** en almacén de objetos UE o disco local, con direcciones firmadas por tenant.
 - **Copias cifradas fuera del servidor y restauración probada**, salida con datos en formatos abiertos.
 - **Observabilidad y seguridad**: estado por local, alertas de sincronización/cola/copia, RGPD, roles y auditoría también por MCP.
