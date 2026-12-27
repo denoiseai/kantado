@@ -373,4 +373,4 @@
 - Navegador con sesión quiosco demo enseñaba «Sin permiso: quiosco no puede plan:read» en rosa.
 - API: sin sesión 401, sin permiso 403 con código `sin_permiso`.
 - Pantalla `/planificacion`: aviso neutro «Estás en modo quiosco. La planificación es para el personal», botón «Entrar como personal» y, solo en quiosco demo/simulación ficticios, «Entrar como admin demo» del tenant correspondiente. Sesión real sin permiso solo pide login.
-- Tests nuevos de acceso; pendiente al escribir: GitHub, Vercel y verificación visual en navegador.
+- Verificación: 59/59 tests, typecheck y build verdes. GitHub main `c9fa1dbb7c374660c077ebd7185270bd207fb9ed`; Vercel producción `dpl_7oZgkCFYh8Hfq7AAPub55tj381p5` READY alias https://kantado.vercel.app. Público con sesión quiosco demo: `/api/planning` 403 `sin_permiso`, `/api/auth/me` quiosco-demo, `/planificacion` 200; tras entrar admin demo, planificación 12:00-23:30 con 26 tareas. Confirmación visual final en navegador vivo pendiente del padre/Ángel.
