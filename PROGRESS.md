@@ -163,3 +163,12 @@
 - Descuentos/promociones: motor en servidor con 2x1, menú del día, happy hour y precio por canal/local/horario, prioridad y combinación escritas, precio final antes de pagar; descuento manual con límite por rol, PIN por encima, motivo y auditoría. Propina separada de la venta con cero visible y reparto configurable; redondeo único en céntimos que cuadra línea, descuento, IVA y total.
 - Conclusión: sí, listo para programar el MVP en un ordenador. Orden exacto actualizado en README, `docs/ideas.md` y `docs/arquitectura.md`: base Next.js/Mongo/CI, tenant/permisos/idioma/moneda/impuestos, carta/precios/promociones, pedido/cocina, quiosco/TPV/caja, offline/agente simulado, stock/personal básicos, admin/informes/copias, online/API, y validación externa con restaurante real antes de producción.
 - Pendiente: empezar a programar por el paso 1; producción sigue sin prometer hasta datáfono/pasarela, VERI*FACTU, hardware y restaurante real.
+
+## 2026-12-27 — Primera tanda programada
+
+- Ángel: «Ok empieza». Construida primera tanda tocable en un ordenador: Next.js único con `/kiosko`, `/tpv` y `/cocina`, restaurante ficticio, carta ES/EN con alérgenos y estaciones, pedido idempotente con código de recogida, cobro simulado/efectivo en TPV y cocina que avanza recibido → preparando → listo → entregado.
+- Tenant/local/usuarios demo con roles y permisos en servidor; tenant siempre desde el usuario demo, nunca desde el cliente. Tests de aislamiento entre tenants.
+- Dinero en céntimos enteros, IVA incluido calculado en código. Lógica en código, todo Mongo cuando hay `MONGODB_URI`; sin Mongo, memoria local para probar rápido.
+- Docker Compose con MongoDB replica set y app; CI gratuita con tests, typecheck y build.
+- Probado en local: 4 tests en verde, typecheck en verde, build Next en verde y humo real por HTTP de quiosco → pedido → cocina. Docker no estaba disponible en esta máquina, así que Compose queda escrito pero no ejecutado aquí.
+- Falta: login real con contraseña/PIN, offline, stock/recetas, personal, caja/arqueo, descuentos, impresora/datáfono, pago real, VERI*FACTU y restaurante real. No es producción.

@@ -303,3 +303,26 @@ KANTADO es software libre bajo la GNU Affero General Public License v3.0 (AGPL-3
 ## Operación completa: recetas, proveedores e ingredientes
 
 Auditoría 2026-12-27 en `docs/ideas.md`: carta, recetas/subrecetas y escandallos, ingredientes, proveedores, compras, recepción con lote/caducidad, stock, mermas, producción, mesas/reservas, canales y delivery, caja/pagos/fiscal, personal, APPCC, clientes, informes, hardware y seguridad/datos, con prioridad MVP/después. En papel queda cubierto el mapa completo; construido aún no.
+
+## Probar la primera tanda en un ordenador
+
+Sin Docker, con datos demo en memoria:
+
+```bash
+npm install
+npm run dev
+```
+
+Abre http://localhost:3000 y entra en Quiosco, TPV o Cocina. Pide en el quiosco, paga con tarjeta simulada, mira el código de recogida y avanza la comanda en Cocina.
+
+Con MongoDB replica set:
+
+```bash
+docker compose up --build
+```
+
+Abre http://localhost:3000. La app usa MongoDB; sin `MONGODB_URI` usa memoria local para probar rápido.
+
+Tests: `npm test`, `npm run typecheck`, `npm run build`.
+
+Estado honesto: primera tanda tocable. Cobro simulado, sin hardware, sin pago real y sin VERI*FACTU.
