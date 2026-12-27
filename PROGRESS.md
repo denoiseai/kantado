@@ -1,0 +1,19 @@
+# PROGRESS.md
+
+## 2026-12-27 — Repositorio abierto en local
+
+- Ángel pidió software de restaurante tipo cadena: quiosco de autopedido, TPV, pantalla de cocina, pedidos online, pago, inventario y VERI*FACTU España, sobre base open source.
+- GitHub denoiseai no permitió crear el repositorio: la conexión devuelve 403 al crear repos. Queda creado en local, listo para subir cuando Ángel cree el repo vacío en GitHub o dé otra vía.
+- Estructura inicial: `apps/kiosko`, `apps/tpv`, `apps/cocina`, `apps/pedidos-web`, `packages/nucleo`, `packages/fiscal-verifactu`, `docs`.
+- Bases a evaluar: TPV sinanod con VERI*FACTU, OrderRestro, Floreant POS, Odoo Community, uniCenta oPOS.
+
+## Pendiente
+
+- [x] Repo creado por Ángel en GitHub como `denoiseai/kantado` y proyecto renombrado a KANTADO (2026-12-27).
+- [ ] Evaluar bases open source: licencia, VERI*FACTU real, actividad y coste de adaptación.
+- [ ] Elegir base y montar quiosco + cocina + TPV en local con carta de prueba.
+
+## 2026-12-27 — Nombre KANTADO y subida a GitHub
+
+- Nombre internacional elegido: KANTADO. Repo: https://github.com/denoiseai/kantado
+- Subida inicial: README, AGENTS.md, PROGRESS.md, .gitignore y estructura apps/packages/docs.
