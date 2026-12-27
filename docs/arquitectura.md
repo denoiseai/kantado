@@ -180,3 +180,54 @@ Conclusión: la nube por local cuesta pocos euros o menos cuando hay varios rest
 ## 17. MVP en un ordenador
 
 Nada de esto bloquea empezar: en un ordenador corre Next.js con PostgreSQL local o SQLite de desarrollo, un tenant, un local, carta de prueba, agente y datáfono simulados, cola en el mismo proceso y archivos en disco. Quiosco + TPV + cocina vendiendo en local es la primera prueba; la nube multitenant se enciende cuando haya segundo restaurante o primer cliente de pago.
+
+## 18. Captación: la nube la publicamos nosotros para coger clientes
+
+Ángel (2026-12-27) aclara: el servidor en la nube lo publicamos nosotros para coger clientes. KANTADO no es solo código open source que cada uno se monta: es también un servicio nuestro, alojado por nosotros, pensado para captar restaurantes. Quien quiera local se lo monta; quien quiera cero líos entra por nuestra nube. La captación forma parte de la arquitectura, no es un cartel pegado después.
+
+### Web pública KANTADO
+
+- Web pública en nuestro dominio principal: qué es KANTADO en lenguaje llano, para quién es (restaurante pequeño y cadena pequeña), qué incluye todo junto y en qué se diferencia sin peaje por pantalla ni por pedido propio.
+- Páginas por tipo de local si ayudan a captar: bar, restaurante, comida rápida, cadena pequeña. Sin humo, sin prometer producción, fiscal o pago que aún no estén validados con restaurante real.
+- Precio orientativo por local cuando esté decidido; **sin prometer precios cerrados aún**. Mientras tanto: «precio llano por local, sin peaje por pantalla» y llamada a demo/prueba.
+- Formulario corto de contacto/demo: nombre, local, ciudad, teléfono o correo y qué usa hoy. Nada de pedir datos sensibles ni tarjeta para hablar.
+- La web pública vive en el mismo Next.js o como sitio estático enlazado, separada de los tenants: ningún visitante ve datos de restaurantes.
+
+### Demo que se toca, no vídeo
+
+- **Demo pública con restaurante de ejemplo**: carta de prueba, quiosco, TPV, cocina y recogida funcionando en el navegador, con datos ficticios y reinicio periódico.
+- El visitante hace un pedido completo como cliente y lo ve llegar a cocina como empleado. Eso vende más que una lista de funciones.
+- Demo guiada por Muse opcional: «prueba a pedir un menú y míralo en cocina», sin tocar datos reales de nadie.
+- Tenant demo aislado, sin pago real, sin fiscal real y con aviso claro de que es demostración.
+
+### Alta de restaurante y prueba
+
+- **Alta en línea**: cuenta, primer local, dominio `nombre.kantado.app`, rol gerente y PIN inicial. El tenant nace aislado desde el primer minuto.
+- **Periodo de prueba** con carta de ejemplo o con su carta importada por onboarding; límites claros de prueba (sin pago real/fiscal real hasta validar) y qué pasa al terminar: contratar, exportar datos o borrar.
+- Sin tarjeta para probar si decidimos captar así; si se pide, decirlo antes y por qué. Nada de prueba que se convierte en cobro sorpresa.
+- Recordatorios de prueba por correo/WhatsApp solo con consentimiento, pocos y útiles: terminar carta, hacer pedido de prueba, hablar con nosotros.
+
+### Planes por local
+
+- **Plan por local y mes**, precio llano publicado cuando esté cerrado. Todo junto en el plan: quiosco, TPV/comandero, cocina, pedidos propios, personal, APPCC e informes. Sin peaje por pantalla ni comisión por pedido propio.
+- Cadena: precio por local con consolidado incluido; locales extra suman de forma previsible, sin módulo de centralización aparte.
+- Extras que sí pueden ir aparte y visibles: WhatsApp por mensaje, comisión de pasarela, hardware, instalación presencial y soporte prioritario.
+- Sin prometer precios cerrados aún: primero coste real de nube/soporte con primeros clientes y restaurante real probándolo; después precio publicado y estable.
+
+### Onboarding por Muse como captación
+
+- El alta no termina en un formulario: **Muse hace el onboarding** hablando con el dueño, importa carta y fotos de platos, crea mesas/estaciones/personal, prepara impuestos y deja pedido de prueba hecho, con revisión humana antes de activar.
+- Esto es argumento de venta: «en una tarde, hablando, tu restaurante queda listo». Solo se promete cuando el flujo esté probado con restaurante real.
+- Si el dueño se atasca, soporte humano o por Muse con diagnóstico y permiso; cada paso queda registrado.
+
+### Soporte que retiene
+
+- Soporte en español, en lenguaje llano, con estado del local visible para diagnosticar sin pedir capturas eternas.
+- Niveles claros: ayuda en la app/Muse, correo/WhatsApp en horario publicado y urgencia si no puede vender.
+- Actualizaciones, copias y restauración incluidas en la nube alojada; el restaurante no mantiene servidor.
+- Salida limpia si se va: exporta sus datos y puede autoalojarse por AGPL. Captar sin rehenes retiene mejor que encerrar.
+
+### Medir captación sin espiar
+
+- Medir visitas a web pública, demos empezadas, altas, pruebas activadas y restaurantes que pagan, por canal, con analítica respetuosa y consentimiento.
+- Nada de vender datos ni rastrear clientes de los restaurantes para captar. Los datos de cada tenant son suyos.

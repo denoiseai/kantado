@@ -168,6 +168,8 @@ Especificación completa en [`docs/arquitectura.md`](docs/arquitectura.md). Resu
 
 El MVP no espera a la nube: en un ordenador corre todo con un tenant, agente y datáfono simulados.
 
+**Captación**: la nube la publicamos nosotros para coger clientes. Web pública KANTADO, demo tocable con restaurante ficticio, alta y prueba en línea, planes llanos por local sin peaje por pantalla ni por pedido propio, onboarding por Muse y soporte en español. Sin prometer precios cerrados aún: el precio por local se publica cuando el coste real y un restaurante real lo validen.
+
 ## Modelo: open source con nube de pago
 
 KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.

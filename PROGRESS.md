@@ -106,3 +106,9 @@
 - Offline por puesto con copia y cola UUID idempotente, estado visible y reglas de conflicto; agente Raspberry por estación para impresora térmica USB y datáfono certificado USB; cola de trabajos en PostgreSQL; tiempo real WebSocket/SSE cocina/recogida; archivos/fotos en objeto UE o disco local; correo/WhatsApp por cola con coste visible; observabilidad, seguridad y RGPD.
 - Copias cifradas fuera del servidor, restauración probada y salida con datos. Coste estimado: VPS arranque 5-15 €/mes en total, nube por local pocos euros o menos con volumen; precio llano por local.
 - Decisiones y alternativas marcadas sin bloquear MVP en un ordenador: separar API/Redis/base por tenant/Kubernetes solo si carga o cliente lo exige. Por decidir con prueba real: proveedor VPS/correo/WhatsApp, datáfono concreto y pasarela online.
+
+## 2026-12-27 — Captación: nube nuestra para coger clientes
+
+- Ángel aclara: el servidor en la nube lo publicamos nosotros para coger clientes.
+- Añadido a `docs/arquitectura.md` y README: web pública KANTADO, demo tocable con tenant ficticio, alta de restaurante y prueba, planes llanos por local sin peaje por pantalla ni pedido propio, onboarding por Muse como captación y soporte en español con diagnóstico.
+- Sin prometer precios cerrados aún: precio por local se publica cuando coste real y restaurante real lo validen. Extras visibles aparte: WhatsApp por mensaje, pasarela, hardware e instalación.
