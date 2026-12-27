@@ -13,6 +13,7 @@ Principio: todo junto, sin peaje por pantalla ni por pedido propio, abierto AGPL
 | Gerente por Muse/MCP | MVP (consultas) y después (órdenes) | Entrar en paneles para preguntar y cambiar cosas |
 | Onboarding por fotos con Muse | MVP | Semanas de alta con técnico y formularios |
 | Cliente pide desde su propio Muse | Después (API/MCP cliente) | Instalar app de cada restaurante y aprender cada carta |
+| Muse para empleados | MVP (turnos/fichaje/avisos) y después (formación) | Llamar al encargado para turnos, horas e incidencias |
 | Carta viva con 86 automático por stock | MVP | Vender lo que ya no hay y enfadar al cliente |
 | Cocina ordenada por tiempo real y hora prometida | MVP | Comandas en orden de llegada que salen tarde |
 | Recogida con código y pantalla | MVP | Gritos, colas y pedidos equivocados |
@@ -66,9 +67,26 @@ Alta hablando con Muse: entrevista al dueño, carta en foto/PDF, fotos de platos
 - **Aviso de cuándo salir**: Muse cruza el tiempo real de cocina con lo que tarda el cliente en llegar y le dice «sal en 5 minutos, tu pedido sale a las 14:20». Si cocina se retrasa, retrasa la salida y avisa antes. Ni esperar en la puerta ni comida fría. Retrasos e incidencias también por ahí.
 - Privacidad: el restaurante solo recibe pedido, alias de recogida, alergias y contacto necesario para ese pedido. No historial, no ubicación continua, no conversaciones. Preferencias y fidelización solo con consentimiento.
 - Cancelación, devolución y reclamación desde el mismo Muse, con reglas claras antes de pagar.
-- **MCP/API de cliente separado** del MCP de gerente y del de desarrollo/QA: solo carta pública, disponibilidad, precios, tiempos y su pedido. Nada de caja, personal, costes ni otros clientes.
+- **MCP/API de cliente separado** del MCP/API de empleado, del MCP de gerente y del de desarrollo/QA: solo carta pública, disponibilidad, precios, tiempos y su pedido. Nada de caja, personal, costes ni otros clientes.
 
 Cuándo: después del MVP que vende en quiosco/TPV/cocina, sobre la API de pedidos online. No prometerlo hasta tener pago online validado, restaurantes reales en la nube y reglas de cancelación/devolución probadas.
+
+### 2 ter. Muse para empleados
+
+Ángel (2026-12-27): Muse también con los empleados. Cada empleado habla con su Muse y gestiona solo lo suyo, sin papel en la pared ni llamadas al encargado para lo básico.
+
+- **Turnos**: próximo turno, semana completa, local, estación, descansos, vacaciones y ausencias. Aviso si el cuadro cambia.
+- **Cambios con aprobación**: pedir cambio, intercambio, ausencia o vacaciones; no se aplica solo. Aprueba encargado/gerente y queda auditado quién pidió, quién aprobó y resultado. Antes de enviar, aviso si rompe descanso, exceso de horas o deja estación descubierta.
+- **Fichaje**: entrada, salida y pausas con PIN/QR personal, registro horario España, también offline. Aviso de salida olvidada y corrección con motivo aprobada; nada de reescribir horas en silencio.
+- **Estación**: dónde le toca hoy, tareas de apertura/cierre y cambio de estación en el turno registrado.
+- **Formación**: guías por puesto, práctica sin tocar caja/cocina real, APPCC, alérgenos y manipulador con caducidades. Registra completado; no certifica.
+- **Incidencias**: falta, retraso, avería, falta de género, accidente o problema con cliente, con foto si ayuda; llega al encargado y se cierra con registro.
+- **Horas**: fichadas día/semana/mes, diferencia contra cuadro y exportación de su registro. Sin prometer nómina ni convenio.
+- **Avisos**: turno mañana, cambio aprobado/rechazado, fichaje olvidado, formación que caduca y mensajes del encargado. Sin vigilancia: nada de ubicación continua fuera del turno ni conversaciones privadas.
+- **Solo lo suyo**: no ve sueldo/horas de compañeros, caja, márgenes, costes, clientes ni otros locales salvo rol/turno que lo exija.
+- **MCP/API de empleado separado** de cliente, gerente y desarrollo/QA, identidad por persona/tenant/local, límites en código y auditoría de peticiones, aprobaciones, correcciones e incidencias.
+
+Cuándo: MVP turnos, fichaje, estación, horas y avisos sobre el módulo de personal; después formación guiada completa. No prometer nóminas, convenio ni certificación de formación.
 
 ### 3. Carta viva con 86 automático por stock
 
@@ -213,7 +231,7 @@ El gerente describe el fallo a Muse y Muse mira el diagnóstico del puesto: cone
 
 ## Orden sugerido
 
-1. MVP que vende: quiosco, TPV, cocina por hora prometida, carta viva con 86, recogida con código, personal con cuadro, fichaje, estaciones y coste en vivo, caja ciega, anti-robo auditado, modo corte visible, accesibilidad, onboarding por fotos, consultas del gerente por Muse, API de lectura, copias probadas, precio llano y salida con datos.
+1. MVP que vende: quiosco, TPV, cocina por hora prometida, carta viva con 86, recogida con código, personal con cuadro, fichaje, estaciones y coste en vivo, caja ciega, anti-robo auditado, modo corte visible, accesibilidad, onboarding por fotos, consultas del gerente por Muse, Muse para empleados con turnos/fichaje/avisos, API de lectura, copias probadas, precio llano y salida con datos.
 2. Después, por dolor del restaurante real: WhatsApp, reservas con no-show, fidelización sin app, escandallo vivo, compra sugerida, turnos propuestos según previsión, formación en la app y soporte por Muse.
 3. Cadena y ecosistema: ventanilla, cocina central, marketplace de módulos y hardware certificado.
 

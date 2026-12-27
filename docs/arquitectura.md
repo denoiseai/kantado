@@ -18,6 +18,7 @@ Principio que manda sobre todo lo demás: **el restaurante vende aunque se caiga
 | IA local OpenCode | Ordenador/servidor del local | Carta desde foto, previsión, avisos; datos sin salir |
 | MCP gerente | Junto al servidor | Manejar KANTADO desde Muse con permisos y auditoría |
 | MCP/API cliente | Junto al servidor, superficie pública separada | Que el cliente pida desde su propio Muse: carta, alérgenos, tiempo, pago, recogida y aviso de listo |
+| MCP/API empleado | Junto al servidor, superficie privada por persona | Que cada empleado vea y gestione solo lo suyo: turnos, cambios, fichaje, estación, formación, incidencias, horas y avisos |
 
 En un solo ordenador (desarrollo y MVP) todo esto son procesos locales: Next.js, MongoDB local en Docker como replica set de un nodo, cola en el mismo proceso y agente simulado que imprime en pantalla o en PDF. La arquitectura no obliga a tener nube para empezar.
 
@@ -360,9 +361,10 @@ Nada de esto bloquea empezar: en un ordenador corre Next.js con MongoDB local en
 
 Ángel (2026-12-27): «Crees que podemos hacer que un cliente pida también a través de Muse y será atienda a través de su propio museo». Sí: el cliente habla con su propio Muse y su Muse pide a KANTADO. Es un canal más, como quiosco, QR u online propio, con la misma carta, stock, cocina, caja y fiscal. No es un sistema paralelo.
 
-### 20.1 Tres superficies MCP/API separadas
+### 20.1 Superficies MCP/API separadas
 
 - **MCP/API de cliente**: pública y limitada. Solo restaurantes/locales que acepten pedidos por Muse, carta pública, alérgenos, disponibilidad, precios finales, tiempos estimados, crear pedido, pagar, estado, código de recogida, cancelar según reglas y reclamar.
+- **MCP/API de empleado**: privado por persona/tenant/local, solo para lo suyo (sección 21).
 - **MCP de gerente**: privado por persona/tenant/local, para manejar el restaurante (sección 19.7).
 - **MCP de desarrollo/QA**: para construir y probar KANTADO, sin datos reales de clientes ni restaurantes.
 
@@ -395,3 +397,38 @@ Credenciales, herramientas, permisos y límites de velocidad separados. Un token
 - Sin internet en el restaurante, los pedidos Muse ya aceptados siguen en cocina por copia local; pedidos nuevos desde fuera necesitan nube o servidor alcanzable. Si el local está sin conexión, Muse dice «no acepta pedidos ahora» en vez de prometer.
 - Tiempo estimado es estimación del local según cocina real, no garantía; si se retrasa, aviso antes de la hora prometida.
 - Comisión: pedido propio por Muse sin peaje por pedido de KANTADO, como el resto de canales propios; coste de pasarela y, si un día existe, coste de integración se dicen claros antes de activar el canal.
+
+## 21. Muse para empleados: MCP/API de empleado
+
+Ángel (2026-12-27) aprueba integrar Muse también con los empleados. Cada empleado habla con su Muse para ver y gestionar solo lo suyo: turnos, cambios con aprobación, fichaje, estación, formación, incidencias, horas y avisos. No es un panel de gerente recortado ni vigilancia: es su libreta de trabajo hablando.
+
+### 21.1 Identidad y superficie separada
+
+- **MCP/API de empleado separado** del MCP/API de cliente, del MCP de gerente y del MCP de desarrollo/QA: credenciales, herramientas, permisos y límites de velocidad propios. Un token de empleado nunca sirve para cliente ni gerente.
+- **Identidad real por persona**: cada conexión actúa como un empleado concreto de un tenant, con sus locales y rol. `tenantId`, `localId` y `empleadoId` salen de la identidad autenticada, nunca de lo que pida el modelo. El servidor impone el filtro en la capa única de acceso a MongoDB.
+- **Cada empleado solo ve lo suyo**: sus turnos, fichajes, horas, formación, peticiones, incidencias y avisos. No ve sueldo, horas ni datos personales de compañeros, caja, ventas, márgenes, costes, stock interno, clientes ni otros locales, salvo datos mínimos de servicio que su rol/turno exija (por ejemplo, quién cubre su estación al intercambiar, sin datos sensibles).
+- Límites en código del servidor, no en el prompt: aunque el modelo pida otra cosa, solo se ejecutan operaciones de empleado sobre su propio registro. Tests de aislamiento: empleado A no ve ni toca turnos, fichajes u horas de B; tenant A no ve empleados de B; MCP de empleado no alcanza caja, carta publicada, precios, personal ajeno ni fiscal.
+
+### 21.2 Qué puede hacer
+
+1. **Consultar turnos**: próximo turno, cuadro del día/semana, local, estación, rol, descansos, vacaciones y ausencias aprobadas. Solo su cuadro; el cuadro completo del local lo ve encargado/gerente, no cada empleado por Muse.
+2. **Pedir cambios con aprobación**: cambio de turno, intercambio con compañero, ausencia o vacaciones. Nace como petición `pendiente` con motivo opcional; no cambia el cuadro. Aprueba o rechaza encargado/gerente desde KANTADO o MCP de gerente, con registro. En intercambio, el otro empleado confirma antes de la aprobación final. El servidor valida descanso entre turnos, exceso de horas, estación descubierta y solapes; si hay conflicto, lo enseña antes de enviar y no lo esconde.
+3. **Fichaje**: entrada, salida y pausas con PIN o QR personal en puesto/móvil autorizado, también offline con cola UUID idempotente. Muse avisa de salida olvidada y ayuda a pedir corrección con motivo; la corrección la aprueba encargado/gerente y queda auditada con valor anterior. Nadie reescribe horas en silencio, tampoco por Muse.
+4. **Estación**: estación asignada hoy, tareas de apertura/cierre y cambio de estación durante el turno con registro de quién, cuándo, de dónde a dónde. Cocina, barra, sala, quiosco, caja y reparto saben quién está dónde sin enseñar datos personales innecesarios.
+5. **Formación**: guías cortas por puesto, modo práctica sin tocar caja ni cocina real, APPCC/higiene, alérgenos, manipulador de alimentos y caducidades. Muse guía y registra completado con fecha; no certifica formación oficial ni sustituye al formador/entidad cuando la norma lo exija.
+6. **Incidencias**: falta, retraso, avería, falta de género, accidente o problema con cliente, con foto opcional. Llega al encargado con empleado, local, estación y hora; estados `abierta`, `en curso`, `cerrada`, con quién la cerró y cómo. Incidencia de salud/accidente sigue el procedimiento del restaurante; Muse no da diagnóstico ni decide aptitud laboral.
+7. **Horas**: horas fichadas día/semana/mes, diferencia contra cuadro, descansos y exportación de su registro horario en formato abierto. Sin prometer nómina, convenio ni cálculo salarial: eso lo valida empresa/gestoría.
+8. **Avisos**: turno próximo, cambio de cuadro, petición aprobada/rechazada, fichaje olvidado, formación que caduca, estación que le afecta y mensajes del encargado. Pocos y útiles, con horas de silencio configurables salvo urgencia de servicio. Nada de ubicación continua fuera del turno, lectura de conversaciones privadas ni control encubierto.
+
+### 21.3 Auditoría y privacidad
+
+- **Auditoría completa**: petición de cambio, intercambio, aprobación/rechazo, fichaje y corrección, cambio de estación, formación completada, incidencia y aviso serio dejan quién, cuándo, tenant/local, valor anterior, valor nuevo y resultado. Sin registro no se aplica el cambio.
+- Datos laborales mínimos y RGPD: el empleado puede ver y exportar lo suyo; conservación del registro horario según obligación legal; borrado compatible con esa obligación. El gerente no ve conversaciones privadas del empleado con su Muse, solo peticiones e incidencias que el empleado envía a KANTADO.
+- Baja o cambio de local: se revocan credenciales MCP/API y PIN al instante, sin tocar a los demás. Sesiones caducables y cierre remoto como el resto de puestos.
+- Sin internet en el local, fichaje y estación siguen en el puesto con cola offline; consultas y peticiones desde fuera necesitan servidor alcanzable y Muse lo dice claro en vez de prometer.
+
+### 21.4 Qué no prometer
+
+- Nóminas completas, interpretación del convenio, sanciones automáticas ni decisiones laborales por IA: Muse informa y tramita peticiones; decide una persona responsable.
+- Certificación oficial de formación/manipulador: KANTADO registra y avisa caducidades; certifica quien corresponda.
+- Producción hasta probar con empleados reales, registro horario revisado con gestoría y permisos/aislamiento probados.

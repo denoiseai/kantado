@@ -145,3 +145,10 @@
 - MCP/API de cliente separado del MCP de gerente y del de desarrollo/QA: credenciales, herramientas, permisos y límites en código; cliente solo ve carta pública, disponibilidad, precios, tiempos y su pedido, con tests de aislamiento.
 - Cuándo: después del MVP quiosco/TPV/cocina, sobre pedidos online. No prometer producción hasta integración real con Muse, pago online validado y restaurante real activándolo.
 - Ángel añade: que Muse aconseje al cliente según gusto, alergias y presupuesto, siga el pedido y avise cuándo salir porque ya va a salir. Anotado en README, `docs/ideas.md`, `docs/arquitectura.md` sección 20 y regla 29 en AGENTS: consejo con opciones reales de la carta sin empujar lo más caro ni ranking pagado escondido, perfil del cliente sin pasar al restaurante, seguimiento recibido/preparando/casi listo/listo y aviso «sal en 5 minutos» cruzando hora de cocina con tiempo de llegada, actualizado si hay retraso.
+
+## 2026-12-27 — Muse para empleados
+
+- Ángel aprueba integrar Muse también con los empleados: cada empleado habla con su Muse y gestiona solo lo suyo.
+- Anotado en README, `docs/ideas.md`, `docs/arquitectura.md` (sección 21) y regla 30 en AGENTS: turnos y próximo turno, cambios/intercambios/ausencias/vacaciones como petición con aprobación de encargado/gerente, fichaje entrada/salida/pausas con PIN/QR y corrección auditada, estación de hoy y cambios de estación registrados, formación por puesto/APPCC/alérgenos/manipulador con caducidades, incidencias al encargado, horas fichadas y exportación de su registro, y avisos útiles sin vigilancia.
+- Cada empleado solo ve lo suyo: no sueldo/horas de compañeros, caja, márgenes, costes, clientes ni otros locales salvo rol/turno que lo exija. MCP/API de empleado separado del de cliente, gerente y desarrollo/QA, identidad por persona/tenant/local, límites en código, tests de aislamiento y auditoría de peticiones, aprobaciones, correcciones e incidencias.
+- Sin prometer nóminas, convenio, sanciones automáticas ni certificación oficial de formación. MVP: turnos, fichaje, estación, horas y avisos sobre personal; después formación guiada completa.

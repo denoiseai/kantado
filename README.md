@@ -87,7 +87,22 @@ Cada paso deja registro de qué se configuró y quién lo confirmó, igual que e
 9. **Privacidad**: el restaurante recibe solo lo necesario para cocinar y entregar: pedido, nombre o alias de recogida, alergias declaradas y contacto si hace falta para ese pedido. No recibe el historial del cliente, sus otros restaurantes, su ubicación continua ni conversaciones con su Muse. Consentimiento claro para guardar preferencias o fidelización; sin consentimiento, pedido y nada más.
 10. **Cancelar y reclamar**: Muse enseña hasta cuándo se puede cancelar, qué se devuelve y cómo reclamar. Cancelación, devolución e incidencia quedan registradas para cliente y restaurante.
 
-**Tres MCP/API separados, sin mezclar**: MCP/API de **cliente** para pedir en restaurantes KANTADO, MCP de **gerente** para manejar el restaurante y MCP de **desarrollo/QA** para construir y probar. El cliente solo ve carta pública, disponibilidad, precios, tiempos y su propio pedido; nunca caja, personal, stock interno, costes ni datos de otros clientes o tenants. El gerente no ve conversaciones privadas del cliente con su Muse. Detalle técnico en `docs/arquitectura.md`.
+**Cuatro MCP/API separados, sin mezclar**: MCP/API de **cliente** para pedir en restaurantes KANTADO, MCP/API de **empleado** para sus turnos y su trabajo, MCP de **gerente** para manejar el restaurante y MCP de **desarrollo/QA** para construir y probar. El cliente solo ve carta pública, disponibilidad, precios, tiempos y su propio pedido; nunca caja, personal, stock interno, costes ni datos de otros clientes o tenants. El empleado solo ve lo suyo. El gerente no ve conversaciones privadas del cliente ni del empleado con su Muse. Detalle técnico en `docs/arquitectura.md`.
+
+### Muse para empleados
+
+Ángel (2026-12-27) aprueba integrar Muse también con los empleados. Cada empleado puede hablar con su Muse para ver y gestionar **solo lo suyo**, sin llamar al encargado para cada duda y sin ver datos de compañeros, caja, costes ni clientes que no necesite.
+
+- **Turnos**: «¿cuándo trabajo esta semana?», próximo turno, local, estación, hora de entrada y salida, descansos, vacaciones y ausencias aprobadas. Aviso antes del turno y si el cuadro cambia.
+- **Cambios con aprobación**: pedir cambio de turno, intercambio con un compañero, ausencia o vacaciones desde Muse. La petición no cambia el cuadro sola: la aprueba encargado o gerente, con registro de quién pidió, quién aprobó y qué quedó. Si el intercambio afecta a horas, descansos o estación descubierta, Muse lo enseña antes de enviar.
+- **Fichaje**: entrada, salida y pausas con PIN o QR personal en puesto o móvil autorizado, conforme al registro horario en España. Muse puede avisar «no has fichado la salida» y ayudar a pedir corrección con motivo; nunca reescribe horas en silencio. Corrección aprobada y auditada.
+- **Estación**: dónde le toca hoy —cocina, barra, sala, quiosco, caja o reparto—, tareas de apertura/cierre de esa estación y cambio de estación durante el turno registrado con un toque o hablando.
+- **Formación**: guías cortas por puesto, modo práctica sin tocar caja ni cocina real, APPCC e higiene, alérgenos, manipulador de alimentos y caducidades. Muse enseña paso a paso y registra qué formación completó cada empleado; no certifica por su cuenta.
+- **Incidencias**: avisar de falta, retraso, avería, falta de género, accidente o problema con un cliente desde Muse, con foto si ayuda. La incidencia llega al encargado con hora, local y estación, y queda registrada hasta cerrarla.
+- **Horas**: horas fichadas del día, semana y mes, horas extra o de menos contra el cuadro, descansos y exportación de su registro horario. Sin prometer nómina: KANTADO enseña horas y registro; nómina y convenio los valida gestoría/empresa.
+- **Avisos**: cambio de cuadro aprobado o rechazado, turno mañana, formación que caduca, fichaje olvidado, estación descubierta que le afecta y mensajes del encargado. Avisos útiles y pocos, sin convertir Muse en vigilancia: nada de ubicación continua fuera del turno ni leer conversaciones privadas.
+
+**Cada empleado solo ve lo suyo**: sus turnos, fichajes, horas, formación, peticiones e incidencias. No ve sueldo ni horas de compañeros, caja, márgenes, costes, datos de clientes ni otros locales salvo que su rol y su turno lo exijan. Identidad por persona, tenant y local; permisos y límites en código del servidor, no en el prompt. **MCP/API de empleado separado** del de cliente, gerente y desarrollo/QA, con credenciales y herramientas propias. Toda petición, aprobación, corrección e incidencia deja auditoría.
 
 ## Personal: cuadro, fichaje y estaciones
 
