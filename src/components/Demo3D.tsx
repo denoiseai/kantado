@@ -15,12 +15,13 @@ import {
 } from "@/lib/demo3d";
 import {
   ASSEMBLY, CAJA_HOME, COLORS, LAYOUT, ORDER_STAFF, PASS_BEHIND, PICKUP_SPOTS, STATION_X, TABLES, TABLE_CAPACITY, WAIT_SPOTS,
-  box, buildRestaurant, createBurgerDetail, createDispenser, createTableProps, cylinder, makeMonitor, makePerson, material, setLabel, textSprite, type Person,
+  box, buildRestaurant, createBurgerDetail, createDispenser, createTableProps, cylinder, disposeObject3D, makeMonitor, makePerson, material, setDemo3DQuality, setLabel, textSprite, type Person,
 } from "./demo3d-scene";
 import { Demo3DPanel, type CameraMode, type DemandMode, type OrderStatus, type PanelState } from "./demo3d-panel";
 import { createDemoLog } from "./demo3d-log";
 import { createSimulationOrder, syncSimulationActor } from "./demo3d-real";
 import { diningAisleForTable, tableApproachZ } from "@/lib/demo3d-layout";
+import { chooseDemo3DQuality, forcedDemo3DQuality } from "@/lib/demo3d-quality";
 
 type TaskState = "cola" | "haciendo" | "hecha";
 type KitchenTask = { station: DemoStation; label: string; total: number; remaining: number; state: TaskState };
@@ -97,6 +98,8 @@ export default function Demo3D() {
   const [demandMode, setDemandMode] = useState<DemandMode>("normal");
   const [panelOpen, setPanelOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 700);
   const [copied, setCopied] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [qualityLabel, setQualityLabel] = useState("");
   const [assumptions, setAssumptions] = useState<ProfitAssumptions>(DEFAULT_PROFIT_ASSUMPTIONS);
   const assumptionsRef = useRef(assumptions); assumptionsRef.current = assumptions;
   const controlsRef = useRef({
@@ -112,20 +115,43 @@ export default function Demo3D() {
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    const quality = chooseDemo3DQuality({
+      width: window.innerWidth,
+      devicePixelRatio: window.devicePixelRatio,
+      hardwareConcurrency: navigator.hardwareConcurrency,
+      deviceMemory: nav.deviceMemory,
+      saveData: nav.connection?.saveData,
+      coarsePointer: window.matchMedia?.("(pointer: coarse)").matches,
+      forced: forcedDemo3DQuality(window.location.search),
+    });
+    setDemo3DQuality(quality);
+    setQualityLabel(quality.lite ? `Modo ligero · ${quality.reason}` : "Calidad alta");
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xbfe3ff);
-    scene.fog = new THREE.Fog(0xbfe3ff, 34, 58);
+    if (!quality.lite) scene.fog = new THREE.Fog(0xbfe3ff, 34, 58);
     const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
     camera.position.set(16, 14, 18);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: quality.antialias,
+        powerPreference: quality.lite ? "low-power" : "high-performance",
+        stencil: false,
+      });
+    } catch {
+      setLoadError("Este navegador no ha podido abrir el 3D.");
+      return;
+    }
+    renderer.setPixelRatio(quality.pixelRatio);
+    renderer.shadowMap.enabled = quality.shadows;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.domElement.dataset.quality = quality.lite ? "ligero" : "alto";
     mount.appendChild(renderer.domElement);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8a6a45, 2.1));
     const sun = new THREE.DirectionalLight(0xffffff, 3.2);
-    sun.position.set(8, 14, 8); sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.position.set(8, 14, 8); sun.castShadow = quality.shadows;
+    if (quality.shadows) sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
     sun.shadow.camera.left = -15; sun.shadow.camera.right = 15;
     sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
     scene.add(sun);
@@ -416,6 +442,7 @@ export default function Demo3D() {
       // Monitor de cocina
       {
         const { ctx, texture } = kitchenMonitor;
+        ctx.setTransform(ctx.canvas.width / 1024, 0, 0, ctx.canvas.height / 560, 0, 0);
         ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, 1024, 560);
         ctx.fillStyle = "#f59e0b"; ctx.font = "900 54px system-ui"; ctx.textAlign = "left";
         ctx.fillText("COCINA", 36, 68);
@@ -466,6 +493,7 @@ export default function Demo3D() {
       // Monitor de pedidos para clientes
       {
         const { ctx, texture } = pickupMonitor;
+        ctx.setTransform(ctx.canvas.width / 1024, 0, 0, ctx.canvas.height / 560, 0, 0);
         ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, 1024, 560);
         ctx.textAlign = "center";
         ctx.fillStyle = "#f59e0b"; ctx.font = "900 52px system-ui";
@@ -569,12 +597,34 @@ export default function Demo3D() {
 
     const clock = new THREE.Clock();
     let raf = 0;
+    let visible = !document.hidden;
+    let onScreen = true;
+    let frameAccumulator = 0;
+    let slowFrames = 0;
+    let stopped = false;
     const desiredCamera = new THREE.Vector3();
     const lookAt = new THREE.Vector3(0.4, 0.8, 0.1);
 
     const tick = () => {
+      if (stopped) return;
       raf = requestAnimationFrame(tick);
-      const rawDt = Math.min(clock.getDelta(), 0.05);
+      if (!visible || !onScreen) { clock.getDelta(); frameAccumulator = 0; return; }
+      frameAccumulator += clock.getDelta();
+      const frameInterval = 1 / quality.targetFps;
+      if (frameAccumulator < frameInterval) return;
+      const frameSeconds = frameAccumulator;
+      frameAccumulator = 0;
+      if (!quality.lite && frameSeconds > 0.034) {
+        slowFrames += 1;
+        if (slowFrames >= 120 && !sessionStorage.getItem("kantado-demo3d-ligero")) {
+          sessionStorage.setItem("kantado-demo3d-ligero", "1");
+          const url = new URL(window.location.href);
+          url.searchParams.set("ligero", "1");
+          window.location.replace(url);
+          return;
+        }
+      } else slowFrames = Math.max(0, slowFrames - 2);
+      const rawDt = Math.min(frameSeconds, 0.05);
       const dt = controlsRef.current.paused ? 0 : rawDt * controlsRef.current.speed;
       elapsed += dt;
 
@@ -1493,7 +1543,8 @@ export default function Demo3D() {
           const actor = actors[i];
           if (actor.phase === "sale" && !actor.tray.visible && (actor.group.position.z > LAYOUT.entrance.z + 0.35 || actor.group.position.x > LAYOUT.onlineDoor.x + 0.25)) {
             scene.remove(actor.group);
-            actor.companions.forEach((mate) => scene.remove(mate.group));
+            disposeObject3D(actor.group);
+            actor.companions.forEach((mate) => { scene.remove(mate.group); disposeObject3D(mate.group); });
             actors.splice(i, 1);
           }
         }
@@ -1518,10 +1569,10 @@ export default function Demo3D() {
         });
 
         monitorTimer -= rawDt;
-        if (monitorTimer <= 0) { monitorTimer = 0.5; drawMonitors(); }
+        if (monitorTimer <= 0) { monitorTimer = quality.monitorIntervalSeconds; drawMonitors(); }
         panelTimer -= rawDt;
         if (panelTimer <= 0) {
-          panelTimer = 0.25;
+          panelTimer = quality.panelIntervalSeconds;
           const visible = actors.filter((a) => a.order).slice(-6).reverse();
           setPanel({
             salesCents, served, profitability: profitabilityNow(),
@@ -1601,24 +1652,34 @@ export default function Demo3D() {
       camera.lookAt(lookAt);
       renderer.render(scene, camera);
     };
+    const onVisibility = () => { visible = !document.hidden; clock.getDelta(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    const intersection = new IntersectionObserver((entries) => { onScreen = entries[0]?.isIntersecting ?? true; clock.getDelta(); });
+    intersection.observe(mount);
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      stopped = true;
+      cancelAnimationFrame(raf);
+      setLoadError("El móvil ha cerrado el 3D por memoria. Prueba en modo ligero.");
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
     drawMonitors();
     tick();
 
     return () => {
+      stopped = true;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      intersection.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("pointerdown", pointerDown);
       renderer.domElement.removeEventListener("pointermove", pointerMove);
       renderer.domElement.removeEventListener("pointerup", pointerUp);
       renderer.domElement.removeEventListener("wheel", wheel);
-      scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
-          object.geometry?.dispose?.();
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((m) => { m.map?.dispose?.(); m.dispose?.(); });
-        }
-      });
+      disposeObject3D(scene);
       renderer.dispose();
+      renderer.forceContextLoss();
       mount.removeChild(renderer.domElement);
     };
   }, []);
@@ -1626,10 +1687,20 @@ export default function Demo3D() {
   return (
     <section className="demo3d">
       <div ref={mountRef} className="demo3d-canvas" aria-label="Simulación 3D del restaurante KANTADO" />
+      {loadError && (
+        <div className="demo3d-fallback" role="alert">
+          <strong>No se ha podido cargar el 3D</strong>
+          <p>{loadError}</p>
+          <div>
+            <a href="/demo-3d?ligero=1">Reintentar en modo ligero</a>
+            <a href="/demo-3d">Reintentar normal</a>
+          </div>
+        </div>
+      )}
       <header className="demo3d-header">
         <div>
           <strong>KANTADO 3D</strong>
-          <span>Plano real · pedido oeste · recogida este · cocina lineal</span>
+          <span>Plano real · pedido oeste · recogida este · cocina lineal{qualityLabel ? ` · ${qualityLabel}` : ""}</span>
         </div>
         <a href="/">Salir</a>
       </header>

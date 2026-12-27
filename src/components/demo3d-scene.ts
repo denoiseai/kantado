@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { DemoLaneId, DemoOrderBox, DemoStation } from "@/lib/demo3d";
 import { LANE_X as LAYOUT_LANE_X, LAYOUT, STATION_X, TABLE_CAPACITY, TABLES_XZ, WAIT_SPOTS_XZ } from "@/lib/demo3d-layout";
+import type { Demo3DQuality } from "@/lib/demo3d-quality";
 export { LAYOUT, STATION_X, TABLE_CAPACITY };
 
 export type Person = ReturnType<typeof makePerson>;
@@ -13,45 +14,106 @@ export const CAJA_HOME = ASSEMBLY.clone();
 export const ORDER_STAFF = new THREE.Vector3(LAYOUT.orderCounterX, 0, LAYOUT.counterStaffZ);
 export const PICKUP_SPOTS = [4.6, 5.4, 6.2].map((x) => new THREE.Vector3(x, 0, LAYOUT.counterCustomerZ));
 
+let quality: Demo3DQuality | null = null;
+const materialCache = new Map<string, THREE.Material>();
+const geometryCache = new Map<string, THREE.BufferGeometry>();
+const labelTextureCache = new Map<string, THREE.CanvasTexture>();
+const labelTextBySprite = new WeakMap<THREE.Sprite, string>();
+
+export function setDemo3DQuality(next: Demo3DQuality) {
+  quality = next;
+}
+export function isDemo3DLite() {
+  return quality?.lite ?? false;
+}
+function sharedGeometry<T extends THREE.BufferGeometry>(key: string, create: () => T): T {
+  const cached = geometryCache.get(key) as T | undefined;
+  if (cached) return cached;
+  const geometry = create();
+  geometry.userData.shared = true;
+  geometryCache.set(key, geometry);
+  return geometry;
+}
 export function material(color: number, roughness = 0.85) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
+  const key = `${quality?.lite ? "lambert" : "standard"}:${color}:${roughness}`;
+  const cached = materialCache.get(key);
+  if (cached) return cached;
+  const created = quality?.lite
+    ? new THREE.MeshLambertMaterial({ color })
+    : new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
+  created.userData.shared = true;
+  materialCache.set(key, created);
+  return created;
 }
 export function box(parent: THREE.Object3D, size: [number, number, number], pos: [number, number, number], color: number) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material(color));
-  mesh.position.set(...pos); mesh.castShadow = true; mesh.receiveShadow = true;
+  const geometry = sharedGeometry(`box:${size.join(",")}`, () => new THREE.BoxGeometry(...size));
+  const mesh = new THREE.Mesh(geometry, material(color));
+  mesh.position.set(...pos); mesh.castShadow = !quality?.lite; mesh.receiveShadow = !quality?.lite;
   parent.add(mesh); return mesh;
 }
 export function cylinder(parent: THREE.Object3D, radius: number, height: number, pos: [number, number, number], color: number) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 18), material(color));
-  mesh.position.set(...pos); mesh.castShadow = true; mesh.receiveShadow = true;
+  const segments = quality?.lite ? 10 : 18;
+  const geometry = sharedGeometry(`cyl:${radius},${height},${segments}`, () => new THREE.CylinderGeometry(radius, radius, height, segments));
+  const mesh = new THREE.Mesh(geometry, material(color));
+  mesh.position.set(...pos); mesh.castShadow = !quality?.lite; mesh.receiveShadow = !quality?.lite;
   parent.add(mesh); return mesh;
 }
-export function textSprite(text: string, scale = 1, background = "#21160a", foreground = "#ffffff") {
-  const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 128;
+export function disposeObject3D(root: THREE.Object3D) {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh || object instanceof THREE.Sprite)) return;
+    if (!object.geometry?.userData.shared) object.geometry?.dispose?.();
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    materials.forEach((entry) => {
+      if (!entry || entry.userData.shared) return;
+      const map = (entry as THREE.MeshBasicMaterial).map;
+      if (map && !map.userData.shared) map.dispose();
+      entry.dispose();
+    });
+  });
+}
+function labelTexture(text: string, background: string, foreground: string) {
+  const width = quality?.labelCanvasWidth ?? 512;
+  const key = `${width}:${background}:${foreground}:${text}`;
+  const cached = labelTextureCache.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = width / 4;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = background; ctx.beginPath(); ctx.roundRect(8, 18, 496, 92, 28); ctx.fill();
-  ctx.fillStyle = foreground; ctx.font = "800 50px system-ui, sans-serif";
-  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, 256, 66);
+  const unit = width / 512;
+  ctx.fillStyle = background; ctx.beginPath(); ctx.roundRect(8 * unit, 18 * unit, 496 * unit, 92 * unit, 28 * unit); ctx.fill();
+  ctx.fillStyle = foreground; ctx.font = `800 ${50 * unit}px system-ui, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, width / 2, 66 * unit, 480 * unit);
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+  texture.userData.shared = true;
+  labelTextureCache.set(key, texture);
+  if (labelTextureCache.size > 160) {
+    const oldest = labelTextureCache.keys().next().value as string;
+    labelTextureCache.get(oldest)?.dispose();
+    labelTextureCache.delete(oldest);
+  }
+  return texture;
+}
+export function textSprite(text: string, scale = 1, background = "#21160a", foreground = "#ffffff") {
+  const texture = labelTexture(text, background, foreground);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
   sprite.scale.set(1.55 * scale, 0.39 * scale, 1);
+  labelTextBySprite.set(sprite, `${background}:${foreground}:${text}`);
   return sprite;
 }
 export function setLabel(sprite: THREE.Sprite, text: string, background: string, foreground = "#ffffff") {
-  const fresh = textSprite(text, 0.52, background, foreground);
-  sprite.material.map?.dispose();
-  sprite.material.map = fresh.material.map;
-  fresh.material.dispose();
+  const key = `${background}:${foreground}:${text}`;
+  if (labelTextBySprite.get(sprite) === key) { sprite.visible = true; return; }
+  labelTextBySprite.set(sprite, key);
+  sprite.material.map = labelTexture(text, background, foreground);
   sprite.material.needsUpdate = true;
   sprite.visible = true;
 }
 
 export function makePerson(color: number, staff = false) {
   const group = new THREE.Group(); const body = new THREE.Group(); group.add(body);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.55, 5, 12), material(color));
-  torso.position.y = 1.05; torso.castShadow = true; body.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 16), material(0xf2c49b));
-  head.position.y = 1.78; head.castShadow = true; body.add(head);
+  const torso = new THREE.Mesh(sharedGeometry(`capsule:${quality?.lite ? 3 : 5}`, () => new THREE.CapsuleGeometry(0.28, 0.55, quality?.lite ? 3 : 5, quality?.lite ? 8 : 12)), material(color));
+  torso.position.y = 1.05; torso.castShadow = !quality?.lite; body.add(torso);
+  const head = new THREE.Mesh(sharedGeometry(`head:${quality?.lite ? 12 : 20}`, () => new THREE.SphereGeometry(0.27, quality?.lite ? 12 : 20, quality?.lite ? 9 : 16)), material(0xf2c49b));
+  head.position.y = 1.78; head.castShadow = !quality?.lite; body.add(head);
   if (staff) {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.31, 0.16, 20), material(0xf59e0b));
     cap.position.y = 2.0; body.add(cap);
@@ -59,8 +121,8 @@ export function makePerson(color: number, staff = false) {
   }
   const limb = (x: number, y: number, length: number, limbColor: number) => {
     const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, length, 4, 8), material(limbColor));
-    mesh.position.y = -length / 2; mesh.castShadow = true; pivot.add(mesh); body.add(pivot);
+    const mesh = new THREE.Mesh(sharedGeometry(`limb:${length}:${quality?.lite ? 6 : 8}`, () => new THREE.CapsuleGeometry(0.09, length, quality?.lite ? 2 : 4, quality?.lite ? 6 : 8)), material(limbColor));
+    mesh.position.y = -length / 2; mesh.castShadow = !quality?.lite; pivot.add(mesh); body.add(pivot);
     return pivot;
   };
   const leftArm = limb(-0.38, 1.32, 0.48, color);
@@ -93,9 +155,9 @@ export function makePerson(color: number, staff = false) {
   box(wheelchair, [0.62, 0.1, 0.58], [0, 0.52, 0], 0x1f2937);
   box(wheelchair, [0.62, 0.72, 0.1], [0, 0.92, -0.3], 0x1f2937);
   [-0.38, 0.38].forEach((x) => {
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 8, 24), material(0x111827));
-    wheel.position.set(x, 0.36, -0.08); wheel.rotation.y = Math.PI / 2; wheel.castShadow = true; wheelchair.add(wheel);
-    const small = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 18), material(0x374151));
+    const wheel = new THREE.Mesh(sharedGeometry(`wheel:${quality?.lite ? 14 : 24}`, () => new THREE.TorusGeometry(0.34, 0.045, quality?.lite ? 6 : 8, quality?.lite ? 14 : 24)), material(0x111827));
+    wheel.position.set(x, 0.36, -0.08); wheel.rotation.y = Math.PI / 2; wheel.castShadow = !quality?.lite; wheelchair.add(wheel);
+    const small = new THREE.Mesh(sharedGeometry(`wheel-small:${quality?.lite ? 12 : 18}`, () => new THREE.TorusGeometry(0.13, 0.035, quality?.lite ? 6 : 8, quality?.lite ? 12 : 18)), material(0x374151));
     small.position.set(x * 0.82, 0.14, 0.34); small.rotation.y = Math.PI / 2; wheelchair.add(small);
   });
   box(wheelchair, [0.5, 0.05, 0.24], [0, 0.14, 0.42], 0x475569);
@@ -108,7 +170,7 @@ export function makePerson(color: number, staff = false) {
 export type Monitor = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; texture: THREE.CanvasTexture };
 export function makeMonitor(scene: THREE.Scene, x: number, width: number): Monitor {
   box(scene, [width + 0.18, 2.28, 0.14], [x, 2.72, -8.38], 0x111827);
-  const canvas = document.createElement("canvas"); canvas.width = 1024; canvas.height = 560;
+  const canvas = document.createElement("canvas"); canvas.width = quality?.monitorCanvasWidth ?? 1024; canvas.height = Math.round(canvas.width * 560 / 1024);
   const ctx = canvas.getContext("2d")!;
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(
@@ -123,6 +185,7 @@ export function makeMonitor(scene: THREE.Scene, x: number, width: number): Monit
 export function buildRestaurant(scene: THREE.Scene) {
   const root = new THREE.Group(); scene.add(root);
   const signAt = (text: string, x: number, y: number, z: number, scale = 0.8, bg = "#21160a", fg = "#ffffff") => {
+    if (quality?.lite && (scale < 0.7 || text.length > 30)) return null;
     const sign = textSprite(text, scale, bg, fg); sign.position.set(x, y, z); root.add(sign); return sign;
   };
 
@@ -135,8 +198,10 @@ export function buildRestaurant(scene: THREE.Scene) {
   box(root, [24, 0.03, 1.55], [0, 0.02, -3.65], 0xe8dcc8); // banda mostrador
   box(root, [13.2, 0.025, 9.2], [4.1, 0.015, 3.9], 0xf7e7c8); // sala
   box(root, [7.2, 0.025, 9.2], [-7.9, 0.018, 3.9], 0xe7f0e4); // entrada/colas
-  for (let x = -11; x <= 11; x += 2) box(root, [0.035, 0.012, 16.6], [x, 0.04, 0], 0xe7c99b);
-  for (let z = -8; z <= 8; z += 2) box(root, [23.6, 0.012, 0.035], [0, 0.042, z], 0xe7c99b);
+  if (!quality?.lite) {
+    for (let x = -11; x <= 11; x += 2) box(root, [0.035, 0.012, 16.6], [x, 0.04, 0], 0xe7c99b);
+    for (let z = -8; z <= 8; z += 2) box(root, [23.6, 0.012, 0.035], [0, 0.042, z], 0xe7c99b);
+  }
   // Pasillos principales marcados en el suelo.
   LAYOUT.diningAislesX.forEach((x) => box(root, [0.16, 0.035, 8.4], [x, 0.055, 3.85], 0xffffff));
   LAYOUT.diningAislesZ.forEach((z) => box(root, [13.0, 0.035, 0.16], [3.85, 0.056, z], 0xffffff));
@@ -279,7 +344,7 @@ export function buildRestaurant(scene: THREE.Scene) {
       const backX = dx === 0 ? x : x + dx + Math.sign(dx) * 0.27;
       const backZ = dz === 0 ? z : z + dz + Math.sign(dz) * 0.27;
       box(root, dx === 0 ? [0.52, 0.68, 0.1] : [0.1, 0.68, 0.52], [backX, 0.86, backZ], 0xb45309);
-      [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([lx, lz]) =>
+      if (!quality?.lite) [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([lx, lz]) =>
         cylinder(root, 0.035, 0.46, [x + dx + lx, 0.23, z + dz + lz], 0x92400e));
     });
   });
@@ -296,7 +361,7 @@ export function buildRestaurant(scene: THREE.Scene) {
   [[-11.2, 4.9], [11.2, 4.9], [-11.2, -2.6]].forEach(([x, z]) => {
     cylinder(root, 0.34, 0.55, [x, 0.28, z], 0xb45309);
     const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.58, 1), material(0x22c55e));
-    leaves.position.set(x, 1.05, z); leaves.castShadow = true; root.add(leaves);
+    leaves.position.set(x, 1.05, z); leaves.castShadow = !quality?.lite; root.add(leaves);
   });
   return root;
 }
@@ -315,15 +380,15 @@ export function createBurgerDetail(
   stepLabel: (task: BurgerDetailActor["tasks"][number], allergy: boolean) => string,
 ) {
   // Detalle parrilla/montaje: carne por pedido, humo e ingredientes por capas.
-  const pattyPool = Array.from({ length: 8 }, () => {
+  const pattyPool = Array.from({ length: quality?.lite ? 6 : 8 }, () => {
     const group = new THREE.Group();
-    const patty = cylinder(group, 0.24, 0.09, [0, 0, 0], 0xd96c7a);
+    const patty = cylinder(group, 0.24, 0.09, [0, 0, 0], 0xd96c7a); patty.material = quality?.lite ? new THREE.MeshLambertMaterial({ color: 0xd96c7a }) : new THREE.MeshStandardMaterial({ color: 0xd96c7a, roughness: 0.85 });
     const label = textSprite("", 0.34, "#ffffff", "#21160a");
     label.position.set(0, 0.34, 0); group.add(label);
     group.visible = false; scene.add(group);
     return { group, patty, label, code: "" };
   });
-  const smokePool = Array.from({ length: 24 }, () => {
+  const smokePool = Array.from({ length: quality?.lite ? 12 : 24 }, () => {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.09, 8, 6),
       new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 }),
@@ -362,7 +427,7 @@ export function createBurgerDetail(
       if (!entry) { item.code = ""; return; }
       const progress = 1 - entry.task.remaining / entry.task.total;
       item.group.position.set(STATION_X.parrilla - 0.65 + (index % 4) * 0.43, 1.43, -6.85 + Math.floor(index / 4) * 0.42);
-      (item.patty.material as THREE.MeshStandardMaterial).color.setHex(progress < 0.35 ? 0xd96c7a : progress < 0.7 ? 0xa85b3f : 0x6b3418);
+      (item.patty.material as THREE.MeshLambertMaterial).color.setHex(progress < 0.35 ? 0xd96c7a : progress < 0.7 ? 0xa85b3f : 0x6b3418);
       const code = entry.actor.order?.code ?? "";
       if (item.code !== code) {
         item.code = code;
@@ -423,8 +488,8 @@ export function createTableProps(scene: THREE.Scene) {
     cylinder(food, 0.16, 0.06, [-0.18, 0.11, 0], 0x7c2d12);
     cylinder(food, 0.175, 0.025, [-0.18, 0.15, 0], 0xfacc15);
     cylinder(food, 0.17, 0.035, [-0.18, 0.18, 0], 0x22c55e);
-    const bunTop = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), material(0xf59e0b));
-    bunTop.position.set(-0.18, 0.2, 0); bunTop.castShadow = true; food.add(bunTop);
+    const bunTop = new THREE.Mesh(new THREE.SphereGeometry(0.17, quality?.lite ? 10 : 18, quality?.lite ? 6 : 10, 0, Math.PI * 2, 0, Math.PI / 2), material(0xf59e0b));
+    bunTop.position.set(-0.18, 0.2, 0); bunTop.castShadow = !quality?.lite; food.add(bunTop);
     box(food, [0.2, 0.16, 0.2], [0.12, 0.1, -0.08], 0xdc2626);
     for (let i = 0; i < 6; i++) box(food, [0.035, 0.24, 0.035], [0.06 + (i % 3) * 0.06, 0.24, -0.13 + Math.floor(i / 3) * 0.09], 0xfacc15);
     cylinder(food, 0.085, 0.27, [0.28, 0.15, 0.1], 0xffffff);
@@ -465,7 +530,7 @@ export function createDispenser<ActorType extends { order?: { code: string }; al
         const guide = box(scene, [0.05, 0.34, 1.45], [x + dx, 1.34, -4.55], 0xe2e8f0);
         guide.rotation.x = 0.07;
       });
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < (quality?.lite ? 3 : 6); i++) {
         const roller = cylinder(scene, 0.045, 0.72, [x, 1.24 - i * 0.018, -5.12 + i * 0.24], 0xcbd5e1);
         roller.rotation.z = Math.PI / 2;
       }

@@ -97,3 +97,7 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
 .demo3d-assumptions label{font-size:11px;margin:0}
 .demo3d-assumptions input{padding:7px;margin-top:3px}
 @media(max-width:700px){.demo3d-panel.closed .demo3d-profit{display:none}}
+.demo3d-fallback{position:absolute;z-index:5;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));background:#fffaf0;border:1px solid #ead9bd;border-radius:22px;padding:22px;box-shadow:0 18px 45px #0003;text-align:center;font-family:system-ui,sans-serif;color:#21160a}
+.demo3d-fallback strong{font-size:22px}.demo3d-fallback p{color:#5f4c36}.demo3d-fallback div{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+.demo3d-fallback a{background:#f59e0b;color:#21160a;text-decoration:none;font-weight:900;border-radius:13px;padding:12px 14px}
+.demo3d-fallback a:last-child{background:white;border:1px solid #ead9bd}

@@ -341,3 +341,12 @@
 
 - Documentación GitHub: README enlaza demo y nuevo `docs/simulador-3d.md` con simulador, tenant real, rentabilidad, plano, log, cómo probar y límites honestos.
 - Verificación pública 2026-12-27 noche: despliegue Vercel `dpl_4xbSCGj7YzadbAgkPb3q6QBQBJFG` READY; `/demo-3d` 200 con «Ventas sesión» y «Rentabilidad sesión». Tenant simulación: pedido real K-5810 avanzado por estación y pase a `entregado`; vista `delivered=1`, activos 15. WebGL/cámara/etiquetas en móvil quedan para confirmación visual de Ángel.
+
+## 2026-12-27 — Demo 3D: arreglo carga móvil Chrome
+- Captura de Ángel en Chrome móvil: «This page couldn't load» en `/demo-3d`.
+- Diagnóstico: DPR hasta 2, antialias, sombras suaves 1024, materiales estándar, cientos de mallas con geometría/material propios, etiquetas canvas 512×128 y monitores 1024×560; Three.js entraba en la carga inicial y los clientes retirados no liberaban sus objetos.
+- Modo ligero automático en móvil/táctil pequeño, poca memoria/núcleos o ahorro de datos: DPR 1, sin antialias ni sombras, 30 fps, materiales Lambert, geometría con menos segmentos, etiquetas 256×64, monitores 512×280, menos etiquetas menores/rejilla/patas/humo y panel/monitores menos frecuentes. `?ligero=1` lo fuerza y `?calidad=alta` lo evita.
+- Geometrías/materiales/texturas de etiquetas compartidos con caché acotada; etiquetas solo se regeneran si cambia el texto; clientes que salen liberan objetos no compartidos; limpieza completa y pérdida de contexto WebGL con reintento en modo ligero.
+- Pausa al ocultar la pestaña o salir de pantalla; si un equipo no ligero va lento de forma sostenida, pasa una vez a modo ligero.
+- Three.js con carga diferida tras pantalla «Cargando restaurante 3D…» y error boundary con reintento normal/ligero.
+- Probado local: 51 tests (4 nuevos de calidad), typecheck y build verdes; chunk 3D diferido de unos 652 KB sin comprimir / 171 KB gzip; humo HTTP local `/demo-3d` 200. Pendiente al escribir: GitHub, Vercel y confirmación en el móvil de Ángel.
