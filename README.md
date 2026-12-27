@@ -36,3 +36,7 @@ Antes de copiar una línea: licencia, actividad del proyecto, VERI*FACTU real y 
 ## Reglas
 
 Ver `AGENTS.md`. Progreso en `PROGRESS.md`.
+
+## Licencia
+
+KANTADO es software libre bajo la GNU Affero General Public License v3.0 (AGPL-3.0). Texto completo en [`LICENSE`](LICENSE). Quien lo ofrezca como servicio en red debe publicar el código fuente de su versión modificada.

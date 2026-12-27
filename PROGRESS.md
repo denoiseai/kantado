@@ -17,3 +17,8 @@
 
 - Nombre internacional elegido: KANTADO. Repo: https://github.com/denoiseai/kantado
 - Subida inicial: README, AGENTS.md, PROGRESS.md, .gitignore y estructura apps/packages/docs.
+
+## 2026-12-27 — Licencia AGPL-3.0
+
+- Ángel aprobó que KANTADO sea open source público bajo AGPL-3.0.
+- Añadido `LICENSE` con el texto completo de la GNU Affero General Public License v3.0 y mención en el README.
