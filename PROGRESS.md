@@ -41,3 +41,9 @@
 - Ángel añade: ahora mismo todo se prueba en el mismo ordenador, aún queda para hardware. Desarrollo y pruebas en un solo ordenador, sin hardware; arquitectura preparada para nube/local y puentes Raspberry sin bloquear el MVP.
 - Ángel: «por tanto el servidor va a ser multitenant». Anotado en README y AGENTS: tenant aislado por restaurante/local, varios locales por restaurante, roles por tenant, un tenant en instalación local, tests de aislamiento.
 - Ángel: «y la posibilidad de tener varios restaurantes esta bien tambien». Anotado: cuenta/cadena con varios locales, carta y precios por local o compartidos, personal por local, informes por local y consolidados.
+
+## 2026-12-27 — Investigación de mercado y diferenciación
+
+- Ángel pidió investigar en qué se diferencia KANTADO, porque cree que cada cosa va por libre.
+- Informe en `docs/investigacion-mercado.md`: qué se paga por separado hoy, tabla comparativa Ágora/Revo/Tipsi/Hosteltáctil/Glop/Square/Toast/Lightspeed/Marcha/Comandero/MilkyPOS y open source OrderRestro/Floreant/Odoo/uniCenta, hueco real, qué no prometer y MVP diferenciador.
+- Conclusión: el hueco no es más funciones, es todo junto sin peaje por pantalla ni por pedido propio, abierto AGPL, España de serie, cadena pequeña multitenant y vender sin internet.
