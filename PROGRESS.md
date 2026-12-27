@@ -331,3 +331,10 @@
 - Cámara móvil vertical: FOV y distancia según aspecto para encuadrar el restaurante entero; cocina/recogida/quiosco más lejos en vertical.
 - Etiquetas 3D más pequeñas y textos cortos; panel plegado por defecto en móvil y cerrado compacto.
 - Probado local: 46 tests, typecheck y build verdes. Pendiente al escribir: GitHub, Vercel y verificación pública de entrega real.
+
+## 2026-12-27 — Rentabilidad en simulación 3D
+- Ángel: «Podemos poner la rentabilidad también? Teniendo en cuenta sueldos etc».
+- Panel rentabilidad sesión: ventas sin IVA, coste ingredientes por receta, mermas % + kg, comisiones tarjeta/online, personal por horas fichadas × coste empresa/hora, alquiler/energía/consumibles por hora, margen bruto €/%, resultado sesión, €/hora, proyección día y punto de equilibrio pedidos/hora frente a ritmo actual.
+- Supuestos visibles y editables en panel (IVA, personas, coste empresa, fijos/hora, mermas, comisiones, horas/día y coste receta por producto); etiquetados como supuestos, no datos reales.
+- Log MD/JSON y copiar resumen incluyen rentabilidad y supuestos.
+- Probado local: 47 tests, typecheck y build verdes. Pendiente al escribir: GitHub, Vercel y verificación pública.

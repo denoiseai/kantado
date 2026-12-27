@@ -1,12 +1,13 @@
 import {
   bottleneckRecommendations, classifyLogEvent, formatClock, formatEuro, formatSimClock,
   logToCsv, logToJson, logToMarkdown,
-  type DemoBins, type DemoLogEvent, type DemoLogSummary, type DemoStation,
+  type DemoBins, type DemoLogEvent, type DemoLogSummary, type DemoStation, type Profitability, type ProfitAssumptions,
 } from "@/lib/demo3d";
 
 export type DemoLogState = {
   elapsed: number; salesCents: number; served: number; active: number;
   averageWaitSeconds: number; dirtyTables: number; bins: DemoBins; wasteKg: number;
+  profitability?: Profitability; profitAssumptions?: ProfitAssumptions;
 };
 
 export function createDemoLog(getState: () => DemoLogState) {
@@ -43,6 +44,8 @@ export function createDemoLog(getState: () => DemoLogState) {
     bins: { ...getState().bins },
     wasteKg: getState().wasteKg,
     helpMoves,
+    profitability: getState().profitability,
+    profitAssumptions: getState().profitAssumptions,
   });
   const downloadLog = (format: "md" | "csv" | "json") => {
     void (async () => {
@@ -81,6 +84,7 @@ export function createDemoLog(getState: () => DemoLogState) {
     const text = [
       `KANTADO 3D ${formatSimClock(getState().elapsed)} · Ventas ${formatEuro(summary.salesCents)} · Entregados ${summary.served} · En marcha ${summary.active}`,
       `Espera media ${summary.averageWaitSeconds ? formatClock(summary.averageWaitSeconds) : "—"} · Colas máx. parrilla ${summary.stationQueues.parrilla.max}, montaje ${summary.stationQueues.montaje.max}, fritos ${summary.stationQueues.fritos.max}`,
+      ...(summary.profitability ? [`Rentabilidad sesión: resultado ${formatEuro(summary.profitability.resultCents)} · ${formatEuro(summary.profitability.resultPerHourCents)}/h · equilibrio ${summary.profitability.breakEvenOrdersPerHour?.toFixed(1).replace(".", ",") ?? "—"} pedidos/h (supuestos editables)`] : []),
       ...bottleneckRecommendations(summary),
     ].join("\n");
     try {

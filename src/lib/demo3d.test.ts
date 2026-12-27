@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGroupOrder, createRandomOrder, formatClock, formatEuro, orderStatusLabel } from "./demo3d";
+import { calculateProfitability, createGroupOrder, createRandomOrder, DEFAULT_PROFIT_ASSUMPTIONS, formatClock, formatEuro, orderStatusLabel } from "./demo3d";
 
 describe("demo 3D", () => {
   it("crea pedidos con tareas por estación y tiempos reales", () => {
@@ -152,5 +152,22 @@ describe("demo 3D registro", () => {
     expect(logToMarkdown(events, summary)).toContain("Recomendaciones de personal");
     expect(logToCsv(events)).toContain("00:01:05,65");
     expect(JSON.parse(logToJson(events, summary)).eventos).toHaveLength(2);
+  });
+});
+
+describe("rentabilidad simulación", () => {
+  it("descuenta IVA, receta, personal, fijos, mermas y comisiones", () => {
+    const p = calculateProfitability({
+      salesGrossCents: 11000, cashCents: 5500, cardCents: 5500, onlineCents: 0,
+      orders: 10, delivered: 9, elapsedSeconds: 3600, wasteKg: 1,
+      itemCounts: { "menu-hamburguesa": 10 },
+    }, DEFAULT_PROFIT_ASSUMPTIONS);
+    expect(p.netSalesCents).toBe(10000);
+    expect(p.ingredientCents).toBe(3900);
+    expect(p.staffHours).toBe(5);
+    expect(p.laborCents).toBe(8000);
+    expect(p.fixedCents).toBe(1900);
+    expect(p.resultCents).toBeLessThan(0);
+    expect(p.breakEvenOrdersPerHour).toBeGreaterThan(10);
   });
 });

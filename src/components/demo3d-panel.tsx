@@ -1,6 +1,7 @@
 import {
   BIN_LABELS, formatClock, formatEuro, orderStatusLabel, stationLabel,
   type DemoBinId, type DemoBins, type DemoLaneId, type DemoStation, type DemoSupplyId,
+  type Profitability, type ProfitAssumptions,
 } from "@/lib/demo3d";
 
 export type CameraMode = "auto" | "general" | "quiosco" | "cocina" | "recogida";
@@ -21,18 +22,18 @@ export type PanelState = {
   temps: string; oilQuality: number; cashCents: number; cardCents: number; incident: string;
   lanes: { id: DemoLaneId; label: string; count: number; capacity: number }[];
   logCount: number; bottleneck: string; simClock: string;
-  staff: string[]; kitchenDetail: string;
+  staff: string[]; kitchenDetail: string; profitability: Profitability;
 };
 
 export function Demo3DPanel(props: {
-  panel: PanelState; panelOpen: boolean; demandMode: DemandMode; copied: boolean;
+  panel: PanelState; assumptions: ProfitAssumptions; onAssumptions: (a: ProfitAssumptions) => void; panelOpen: boolean; demandMode: DemandMode; copied: boolean;
   paused: boolean; speed: number; cameraMode: CameraMode;
   onDemandMode: (mode: DemandMode) => void; onTogglePanel: () => void;
   onDownload: (format: "md" | "csv" | "json") => void; onCopy: () => void;
   onTogglePause: () => void; onSpawn: () => void; onSpeed: (speed: number) => void;
   onCamera: (mode: CameraMode) => void; onResetSimulation: () => void;
 }) {
-  const { panel, panelOpen, demandMode, copied, paused, speed, cameraMode,
+  const { panel, assumptions, onAssumptions, panelOpen, demandMode, copied, paused, speed, cameraMode,
     onDemandMode, onTogglePanel, onDownload, onCopy, onTogglePause, onSpawn, onSpeed, onCamera, onResetSimulation } = props;
   return (
     <aside className={`demo3d-panel ${panelOpen ? "open" : "closed"}`}>
@@ -47,6 +48,46 @@ export function Demo3DPanel(props: {
       )}
       <p className="demo3d-event">{panel.simClock} · {panel.event}</p>
       <p className="demo3d-bottleneck">{panel.bottleneck}</p>
+      <section className="demo3d-profit" aria-label="Rentabilidad">
+        <strong>Rentabilidad sesión · supuestos editables, no datos reales</strong>
+        <div>
+          <span>Ventas sin IVA {formatEuro(panel.profitability.netSalesCents)}</span>
+          <span>Ingredientes {formatEuro(panel.profitability.ingredientCents)}</span>
+          <span>Mermas {formatEuro(panel.profitability.wasteCents)}</span>
+          <span>Comisiones {formatEuro(panel.profitability.commissionCents)}</span>
+          <span>Personal {panel.profitability.staffHours.toFixed(2).replace(".", ",")} h · {formatEuro(panel.profitability.laborCents)}</span>
+          <span>Alquiler/energía/consumibles {formatEuro(panel.profitability.fixedCents)}</span>
+          <span>Margen bruto {formatEuro(panel.profitability.grossMarginCents)} ({panel.profitability.grossMarginPercent.toFixed(1).replace(".", ",")}%)</span>
+          <span className={panel.profitability.resultCents >= 0 ? "good" : "bad"}>Resultado {formatEuro(panel.profitability.resultCents)} · {formatEuro(panel.profitability.resultPerHourCents)}/h</span>
+          <span>Proyección día {formatEuro(panel.profitability.resultPerDayCents)}</span>
+          <span>Equilibrio {panel.profitability.breakEvenOrdersPerHour ? panel.profitability.breakEvenOrdersPerHour.toFixed(1).replace(".", ",") : "—"} pedidos/h · ahora {panel.profitability.ordersPerHour.toFixed(1).replace(".", ",")}/h</span>
+        </div>
+        <details>
+          <summary>Editar supuestos</summary>
+          <div className="demo3d-assumptions">
+            {([
+              ["vatPercent", "IVA %", 1], ["staffCount", "Personas fichadas", 1],
+              ["staffHourCostCents", "Coste empresa €/h persona", 100],
+              ["rentHourCents", "Alquiler €/h", 100], ["energyHourCents", "Energía €/h", 100],
+              ["consumablesHourCents", "Consumibles €/h", 100],
+              ["wastePercent", "Merma % ingredientes", 1], ["wasteKgCostCents", "Merma €/kg", 100],
+              ["cardCommissionPercent", "Comisión tarjeta %", 1], ["onlineCommissionPercent", "Comisión online %", 1],
+              ["hoursPerDay", "Horas/día", 1],
+            ] as const).map(([key, label, factor]) => (
+              <label key={key}>{label}
+                <input type="number" step="0.1" min="0" value={assumptions[key] / factor}
+                  onChange={(e) => onAssumptions({ ...assumptions, [key]: Math.max(0, Number(e.target.value) || 0) * factor })} />
+              </label>
+            ))}
+            {Object.entries(assumptions.recipeCostCents).map(([id, cents]) => (
+              <label key={id}>Receta {id} €
+                <input type="number" step="0.05" min="0" value={cents / 100}
+                  onChange={(e) => onAssumptions({ ...assumptions, recipeCostCents: { ...assumptions.recipeCostCents, [id]: Math.max(0, Math.round((Number(e.target.value) || 0) * 100)) } })} />
+              </label>
+            ))}
+          </div>
+        </details>
+      </section>
       <p className="demo3d-kitchen-detail">{panel.kitchenDetail}</p>
       <div className="demo3d-staff">
         <strong>Personal polivalente</strong>

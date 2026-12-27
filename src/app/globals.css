@@ -87,3 +87,13 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
  .demo3d-stats span{font-size:9px}
  .demo3d-header{top:8px}
 }
+
+.demo3d-profit{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:15px;padding:10px 12px;margin:0 0 11px}
+.demo3d-profit>div{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:7px}
+.demo3d-profit span{font-size:12px;font-weight:800;background:white;border-radius:9px;padding:6px 8px}
+.demo3d-profit span.good{color:#166534}.demo3d-profit span.bad{color:#991b1b}
+.demo3d-profit details{margin-top:8px}.demo3d-profit summary{font-weight:900;cursor:pointer}
+.demo3d-assumptions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.demo3d-assumptions label{font-size:11px;margin:0}
+.demo3d-assumptions input{padding:7px;margin-top:3px}
+@media(max-width:700px){.demo3d-panel.closed .demo3d-profit{display:none}}

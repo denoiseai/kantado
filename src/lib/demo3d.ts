@@ -407,6 +407,8 @@ export type DemoLogSummary = {
   bins: DemoBins;
   wasteKg: number;
   helpMoves?: number;
+  profitability?: Profitability;
+  profitAssumptions?: ProfitAssumptions;
 };
 
 export function bottleneckRecommendations(summary: DemoLogSummary): string[] {
@@ -436,6 +438,19 @@ export function logToMarkdown(events: DemoLogEvent[], summary: DemoLogSummary): 
     `- En marcha al descargar: ${summary.active}`,
     `- Espera media: ${summary.averageWaitSeconds ? formatClock(summary.averageWaitSeconds) : "—"}`,
     `- Mermas: ${summary.wasteKg.toFixed(2).replace(".", ",")} kg`,
+    ...(summary.profitability ? [
+      "", "## Rentabilidad (supuestos editables, no datos reales)", "",
+      `- Ventas sin IVA: ${formatEuro(summary.profitability.netSalesCents)}`,
+      `- Ingredientes/receta: ${formatEuro(summary.profitability.ingredientCents)}`,
+      `- Mermas: ${formatEuro(summary.profitability.wasteCents)}`,
+      `- Comisiones: ${formatEuro(summary.profitability.commissionCents)}`,
+      `- Personal: ${summary.profitability.staffHours.toFixed(2).replace(".", ",")} h fichadas · ${formatEuro(summary.profitability.laborCents)}`,
+      `- Alquiler/energía/consumibles: ${formatEuro(summary.profitability.fixedCents)}`,
+      `- Margen bruto: ${formatEuro(summary.profitability.grossMarginCents)} (${summary.profitability.grossMarginPercent.toFixed(1).replace(".", ",")}%)`,
+      `- Resultado sesión: ${formatEuro(summary.profitability.resultCents)} · ${formatEuro(summary.profitability.resultPerHourCents)}/h · proyección día ${formatEuro(summary.profitability.resultPerDayCents)}`,
+      `- Punto de equilibrio: ${summary.profitability.breakEvenOrdersPerHour ? summary.profitability.breakEvenOrdersPerHour.toFixed(1).replace(".", ",") : "—"} pedidos/h`,
+      `- Supuestos: ${JSON.stringify(summary.profitAssumptions)}`,
+    ] : []),
     `- Cubos: orgánico ${summary.bins.organico}% · envases ${summary.bins.envases}% · papel ${summary.bins.papel}%`,
     "",
     "## Cuellos de botella",
@@ -484,6 +499,8 @@ export function logToJson(events: DemoLogEvent[], summary: DemoLogSummary): stri
       cubos: summary.bins,
       mermasKg: Number(summary.wasteKg.toFixed(2)),
       recomendaciones: bottleneckRecommendations(summary),
+      rentabilidad: summary.profitability ?? null,
+      supuestosRentabilidad: summary.profitAssumptions ?? null,
     },
     eventos: events.map((event) => ({ horaSimulada: formatSimClock(event.t), segundos: Math.floor(event.t), tipo: event.type, evento: event.detail })),
   }, null, 2);
@@ -499,3 +516,73 @@ export function assemblyStepLabel(task: { label: string; total: number; remainin
   return steps[Math.min(steps.length - 1, Math.floor(progress * steps.length))];
 }
 
+
+export type ProfitAssumptions = {
+  vatPercent: number;
+  staffCount: number;
+  staffHourCostCents: number; // coste empresa por hora y persona, supuesto editable
+  rentHourCents: number;
+  energyHourCents: number;
+  consumablesHourCents: number;
+  wastePercent: number;
+  wasteKgCostCents: number;
+  cardCommissionPercent: number;
+  onlineCommissionPercent: number;
+  hoursPerDay: number;
+  recipeCostCents: Record<string, number>;
+};
+
+export const DEFAULT_PROFIT_ASSUMPTIONS: ProfitAssumptions = {
+  vatPercent: 10,
+  staffCount: 5,
+  staffHourCostCents: 1600,
+  rentHourCents: 1200,
+  energyHourCents: 450,
+  consumablesHourCents: 250,
+  wastePercent: 4,
+  wasteKgCostCents: 350,
+  cardCommissionPercent: 0.8,
+  onlineCommissionPercent: 15,
+  hoursPerDay: 12,
+  recipeCostCents: {
+    "menu-hamburguesa": 390, hamburguesa: 300, "menu-ensalada": 330,
+    patatas: 95, croquetas: 210, bebida: 45,
+  },
+};
+
+export type ProfitInput = {
+  salesGrossCents: number; cashCents: number; cardCents: number; onlineCents: number;
+  orders: number; delivered: number; elapsedSeconds: number; wasteKg: number;
+  itemCounts: Record<string, number>;
+};
+
+export function calculateProfitability(input: ProfitInput, a: ProfitAssumptions) {
+  const hours = Math.max(input.elapsedSeconds, 1) / 3600;
+  const netSalesCents = Math.round(input.salesGrossCents / (1 + a.vatPercent / 100));
+  const ingredientCents = Object.entries(input.itemCounts)
+    .reduce((sum, [id, qty]) => sum + (a.recipeCostCents[id] ?? 0) * qty, 0);
+  const wasteCents = Math.round(ingredientCents * a.wastePercent / 100 + input.wasteKg * a.wasteKgCostCents);
+  const commissionCents = Math.round(
+    Math.max(0, input.cardCents - input.onlineCents) * a.cardCommissionPercent / 100
+    + input.onlineCents * a.onlineCommissionPercent / 100,
+  );
+  const staffHours = a.staffCount * hours;
+  const laborCents = Math.round(staffHours * a.staffHourCostCents);
+  const fixedCents = Math.round(hours * (a.rentHourCents + a.energyHourCents + a.consumablesHourCents));
+  const grossMarginCents = netSalesCents - ingredientCents - wasteCents - commissionCents;
+  const resultCents = grossMarginCents - laborCents - fixedCents;
+  const contributionPerOrderCents = input.orders ? grossMarginCents / input.orders : 0;
+  const fixedHourCents = a.staffCount * a.staffHourCostCents + a.rentHourCents + a.energyHourCents + a.consumablesHourCents;
+  return {
+    hours, netSalesCents, ingredientCents, wasteCents, commissionCents,
+    staffHours, laborCents, fixedCents, grossMarginCents, resultCents,
+    grossMarginPercent: netSalesCents ? grossMarginCents / netSalesCents * 100 : 0,
+    resultPerHourCents: Math.round(resultCents / hours),
+    resultPerDayCents: Math.round(resultCents / hours * a.hoursPerDay),
+    ordersPerHour: input.orders / hours,
+    breakEvenOrdersPerHour: contributionPerOrderCents > 0 ? fixedHourCents / contributionPerOrderCents : null,
+    contributionPerOrderCents: Math.round(contributionPerOrderCents),
+    fixedHourCents,
+  };
+}
+export type Profitability = ReturnType<typeof calculateProfitability>;

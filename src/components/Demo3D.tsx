@@ -9,7 +9,7 @@ import {
   assemblyStepLabel, bottleneckRecommendations, classifyLogEvent, formatClock, formatEuro, formatSimClock,
   fullestBin, logToCsv, logToJson, logToMarkdown, lowSupplies, missingSupplies, orderStatusLabel,
   receiveSupplierDelivery, restockSupply, stationLabel, supplyById, taskConsumption,
-  warehouseLow, type DemoBinId, type DemoBins, type DemoLaneId, type DemoOrder,
+  warehouseLow, calculateProfitability, DEFAULT_PROFIT_ASSUMPTIONS, type ProfitAssumptions, type DemoBinId, type DemoBins, type DemoLaneId, type DemoOrder,
   type DemoOrderBox, type DemoStation,
   type DemoLogEvent, type DemoLogSummary, type DemoSupply, type DemoSupplyId,
 } from "@/lib/demo3d";
@@ -92,10 +92,13 @@ export default function Demo3D() {
     lanes: (Object.keys(LANE_LABELS) as DemoLaneId[]).map((id) => ({ id, label: LANE_LABELS[id], count: 0, capacity: LANE_CAPACITY })),
     logCount: 0, bottleneck: "Sin cuellos de botella todavía", simClock: "00:00:00",
     staff: [], kitchenDetail: "Parrilla y montaje esperando comandas",
+    profitability: calculateProfitability({ salesGrossCents: 0, cashCents: 0, cardCents: 0, onlineCents: 0, orders: 0, delivered: 0, elapsedSeconds: 1, wasteKg: 0, itemCounts: {} }, DEFAULT_PROFIT_ASSUMPTIONS),
   });
   const [demandMode, setDemandMode] = useState<DemandMode>("normal");
   const [panelOpen, setPanelOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 700);
   const [copied, setCopied] = useState(false);
+  const [assumptions, setAssumptions] = useState<ProfitAssumptions>(DEFAULT_PROFIT_ASSUMPTIONS);
+  const assumptionsRef = useRef(assumptions); assumptionsRef.current = assumptions;
   const controlsRef = useRef({
     paused, speed, cameraMode, demandMode, spawn: () => {},
     downloadLog: (_format: "md" | "csv" | "json") => {},
@@ -207,6 +210,8 @@ export default function Demo3D() {
     let served = 0;
     const countedSales = new Set<number>();
     const countedDeliveries = new Set<number>();
+    const itemCounts: Record<string, number> = {};
+    let onlineCents = 0;
     let waitTotal = 0;
     let event = "Equipo fichado: TPV, parrilla, montaje, fritos y sala · abriendo";
     const supplies = createDemoSupplies();
@@ -228,8 +233,12 @@ export default function Demo3D() {
     let onlineTimer = 260 + Math.random() * 240;
     let arqueoTimer = 900;
     let rotationTimer = 1800;
+    const profitabilityNow = () => calculateProfitability({
+      salesGrossCents: salesCents, cashCents, cardCents, onlineCents,
+      orders: countedSales.size, delivered: served, elapsedSeconds: elapsed, wasteKg, itemCounts,
+    }, assumptionsRef.current);
     const demoLog = createDemoLog(() => ({
-      elapsed, salesCents, served,
+      elapsed, salesCents, served, profitability: profitabilityNow(), profitAssumptions: assumptionsRef.current,
       active: actors.filter((a) => a.status !== "entregado").length,
       averageWaitSeconds: served ? waitTotal / served : 0,
       dirtyTables: tableDirty.size, bins, wasteKg,
@@ -520,6 +529,8 @@ export default function Demo3D() {
       actor.status = "recibido";
       countedSales.add(actor.id);
       salesCents += actor.order.totalCents;
+      actor.order.items.forEach((item) => { itemCounts[item.id] = (itemCounts[item.id] ?? 0) + 1; });
+      if (actor.payment === "online") onlineCents += actor.order.totalCents;
       if (actor.payment === "efectivo") cashCents += actor.order.totalCents;
       else cardCents += actor.order.totalCents;
       if (actor.channel === "caja") consumeSupplies(supplies, { bolsas: actor.partySize > 2 ? 2 : 1 });
@@ -1513,7 +1524,7 @@ export default function Demo3D() {
           panelTimer = 0.25;
           const visible = actors.filter((a) => a.order).slice(-6).reverse();
           setPanel({
-            salesCents, served,
+            salesCents, served, profitability: profitabilityNow(),
             active: actors.filter((a) => a.status !== "entregado").length,
             averageSeconds: served ? waitTotal / served : 0,
             event,
@@ -1623,7 +1634,7 @@ export default function Demo3D() {
         <a href="/">Salir</a>
       </header>
       <Demo3DPanel
-        panel={panel} panelOpen={panelOpen} demandMode={demandMode} copied={copied}
+        panel={panel} assumptions={assumptions} onAssumptions={setAssumptions} panelOpen={panelOpen} demandMode={demandMode} copied={copied}
         paused={paused} speed={speed} cameraMode={cameraMode}
         onDemandMode={setDemandMode} onTogglePanel={() => setPanelOpen((value) => !value)}
         onDownload={(format) => controlsRef.current.downloadLog(format)}
