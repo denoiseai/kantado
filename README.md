@@ -28,6 +28,8 @@ El servidor es **multitenant**: cada restaurante/local es un tenant aislado, con
 
 Seguridad: ningún tenant ve datos de otro. El aislamiento entre tenants se prueba con tests, no se da por hecho.
 
+**Varios restaurantes**: una cuenta o cadena puede tener varios restaurantes/locales. Carta y precios por local o compartidos entre locales, personal por local, e informes por local y consolidados de toda la cadena.
+
 ## Modelo: open source con nube de pago
 
 KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.

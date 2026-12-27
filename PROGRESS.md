@@ -40,3 +40,4 @@
 - Actualizados README y AGENTS con estas decisiones.
 - Ángel añade: ahora mismo todo se prueba en el mismo ordenador, aún queda para hardware. Desarrollo y pruebas en un solo ordenador, sin hardware; arquitectura preparada para nube/local y puentes Raspberry sin bloquear el MVP.
 - Ángel: «por tanto el servidor va a ser multitenant». Anotado en README y AGENTS: tenant aislado por restaurante/local, varios locales por restaurante, roles por tenant, un tenant en instalación local, tests de aislamiento.
+- Ángel: «y la posibilidad de tener varios restaurantes esta bien tambien». Anotado: cuenta/cadena con varios locales, carta y precios por local o compartidos, personal por local, informes por local y consolidados.
