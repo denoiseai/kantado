@@ -55,3 +55,11 @@
 - IA local con OpenCode en el ordenador/servidor del local: no depender de la nube ni mandar datos fuera. Opción nube para quien pague alojamiento.
 - Revisión humana antes de cambiar carta, precios o pedidos. La IA no bloquea el MVP.
 - Anotado en README y AGENTS.
+
+## 2026-12-27 — MCP de gerente desde Muse
+
+- Ángel aprueba manejar KANTADO desde Muse por MCP: el gerente pregunta y ordena en lenguaje natural («¿cuánto vendimos ayer?», «sube el menú 50 céntimos», «¿quién falta mañana?»).
+- Diferenciador del producto, anotado en README y AGENTS: permisos por rol, por tenant y por local; registro/auditoría de cada cambio con quién, cuándo, qué cambió y valor anterior; confirmación explícita antes de precios, carta, personal o dinero.
+- MCP de desarrollo/QA y MCP de gerente separados, sin mezclar permisos ni herramientas.
+- Producción no depende de tokens gratuitos: OpenCode para desarrollar; el restaurante, IA local o servicio pagado y estable.
+- Pendiente: diseñar herramientas MCP del gerente, modelo de permisos y registro de auditoría; no bloquea el MVP.

@@ -41,6 +41,16 @@ Con IA se puede hacer mejor que lo que hay, si quita trabajo de verdad. Nada de 
 
 Decisión de Ángel (2026-12-27): **IA local con OpenCode** en el ordenador o servidor del local, para no depender de la nube ni mandar datos del restaurante fuera. Quien pague la nube alojada puede usar la IA en la nube. La IA no bloquea el MVP: primero quiosco, TPV y cocina vendiendo; la IA entra encima, con revisión humana antes de cambiar carta, precios o pedidos.
 
+### Diferenciador: manejar KANTADO desde Muse por MCP
+
+Decisión de Ángel (2026-12-27): el gerente puede manejar KANTADO desde **Muse por MCP**, en lenguaje natural. Pregunta y ordena hablando: «¿cuánto vendimos ayer?», «sube el menú 50 céntimos», «¿quién falta mañana?». Eso no lo tiene el TPV de siempre y es un diferenciador del producto, no un adorno.
+
+- **Permisos por rol**: cada persona ve y puede tocar solo lo que su rol permite, por tenant y por local. El gerente no es lo mismo que el camarero ni que cocina.
+- **Registro y auditoría de cada cambio**: quién pidió qué, cuándo, qué cambió y qué valor había antes. Sin registro no se ejecuta.
+- **Confirmación antes de lo serio**: precios, carta, personal y dinero piden confirmación explícita del gerente antes de aplicarse. Consultar es libre; cambiar lo serio, no.
+- **Dos MCP separados**: el MCP de desarrollo/QA, para construir y probar KANTADO, y el MCP de gerente, para manejar el restaurante. No se mezclan permisos ni herramientas.
+- **Producción no depende de tokens gratuitos**: OpenCode y sus tokens gratuitos sirven para desarrollar; el restaurante en producción usa IA local o servicio pagado y estable.
+
 ## Modelo: open source con nube de pago
 
 KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.
