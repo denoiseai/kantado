@@ -60,18 +60,19 @@ curl -X POST https://kantado.vercel.app/api/mcp/gerente \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ventas_resumen","arguments":{}}}'
 ```
 
-## Conector oficial de Muse: qué falta
+## Conector oficial de Muse: OAuth 2.1 terminado
 
-Para que Ángel lo conecte como conector oficial dentro de Muse hace falta, además de este servidor:
-
-1. **OAuth 2.1** en el endpoint (descubrimiento `/.well-known/oauth-protected-resource`, servidor de autorización, registro de cliente, scopes por persona/tenant/local y revocación). Hoy la llave Bearer es para clientes MCP que aceptan cabecera; Muse como conector pide OAuth.
-2. **Revisión/publicación en Meta** del conector, con su ficha y permisos.
-3. Llaves por persona reales (cada gerente la suya, revocable) en vez de la única llave demo.
-
-El paso de Ángel en ese momento será autorizar el conector en Muse con su cuenta; el servidor MCP al que se conectará ya es este.
+OAuth 2.1 completo desplegado (descubrimiento RFC 9728/8414, autorización con
+login gerente + consentimiento, PKCE S256, registro dinámico RFC 7591 y CIMD,
+scopes `kantado:consultar` / `kantado:carta` / `offline_access`, access de
+15 min, refresh rotado con detección de reuso, revocación e introspección).
+El MCP acepta token OAuth además de la llave Bearer demo. Detalle, admin demo
+y paquete de revisión Meta en `docs/conector-muse.md`. Solo queda el paso
+externo: revisión/publicación del conector en Meta.
 
 ## Límites honestos
 
 - Demo con restaurante ficticio y cobro simulado; ventas de la demo, no dinero real.
-- Una llave = un gerente de un local. Cadena con varios locales: llave por persona/local o scopes por local, pendiente.
+- Admin demo (`admin@kantado.local`) solo en el tenant ficticio para probar
+  todo; producción real sin usuario admin semilla, permisos por rol.
 - Cambios solo de carta (precio/disponibilidad). Personal, dinero y fiscal por MCP quedan fuera hasta diseñarlos con la misma confirmación.

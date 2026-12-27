@@ -33,8 +33,17 @@ type Args = Record<string, unknown>;
 const str = (a: Args, k: string) => (typeof a[k] === "string" ? (a[k] as string) : undefined);
 const int = (a: Args, k: string) => (typeof a[k] === "number" && Number.isInteger(a[k]) ? (a[k] as number) : undefined);
 
-async function callTool(store: Store, user: User, name: string, args: Args): Promise<unknown> {
+export const TOOL_SCOPES: Record<string, string> = {
+  ventas_resumen: "kantado:consultar", pedidos_listar: "kantado:consultar", carta_consultar: "kantado:consultar",
+  stock_consultar: "kantado:consultar", personal_consultar: "kantado:consultar", caja_consultar: "kantado:consultar",
+  auditoria_consultar: "kantado:consultar", proponer_cambio_carta: "kantado:carta",
+  confirmar_cambio_carta: "kantado:carta", rechazar_cambio_carta: "kantado:carta",
+};
+async function callTool(store: Store, user: User, name: string, args: Args, scopes?: string[]): Promise<unknown> {
   requireManager(user);
+  const needed = TOOL_SCOPES[name];
+  if (scopes && needed && !scopes.includes(needed))
+    throw new Error(`Falta el scope ${needed} para ${name}: vuelve a autorizar la conexión con ese permiso`);
   switch (name) {
     case "ventas_resumen": {
       const r = await store.salesSummary(user, str(args, "fecha"));
@@ -90,7 +99,7 @@ async function callTool(store: Store, user: User, name: string, args: Args): Pro
 export interface JsonRpcRequest { jsonrpc?: string; id?: string | number | null; method?: string; params?: Args }
 
 /** Devuelve la respuesta JSON-RPC, o null para notificaciones. */
-export async function handleManagerMcp(store: Store, user: User, body: JsonRpcRequest) {
+export async function handleManagerMcp(store: Store, user: User, body: JsonRpcRequest, scopes?: string[]) {
   const id = body.id ?? null;
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id, result });
   const err = (code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
@@ -109,12 +118,12 @@ export async function handleManagerMcp(store: Store, user: User, body: JsonRpcRe
         });
       }
       case "ping": return ok({});
-      case "tools/list": return ok({ tools: MANAGER_TOOLS });
+      case "tools/list": return ok({ tools: scopes ? MANAGER_TOOLS.filter((t) => scopes.includes(TOOL_SCOPES[t.name])) : MANAGER_TOOLS });
       case "tools/call": {
         const name = str(body.params ?? {}, "name") ?? "";
         const args = (body.params?.arguments ?? {}) as Args;
         try {
-          const result = await callTool(store, user, name, args);
+          const result = await callTool(store, user, name, args, scopes);
           return ok({ content: [{ type: "text", text: JSON.stringify(result, null, 2) }], structuredContent: result, isError: false });
         } catch (e) {
           return ok({ content: [{ type: "text", text: e instanceof Error ? e.message : "Error" }], isError: true });

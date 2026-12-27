@@ -40,6 +40,12 @@ const PIN: Record<string, string> = {
   "9999": "kantado-demo-salt:6edf416060e5e5ac3ce07f1382557c750553a109318c326eb1075dab54fac2a9",
 };
 export const seedUsers: User[] = [
+  // Admin demo (Ángel, 2026-12-27: «que el admin pueda hacer de todo» para
+  // probar sin volverse locos). Solo existe en el tenant demo ficticio, con
+  // rol dueño explícito; en producción real no hay usuario admin semilla y
+  // los permisos siguen siendo por rol. No se salta confirmaciones de
+  // precio/dinero (CONFIRMO, motivo de descuento) ni la auditoría.
+  { id: "admin-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Admin demo", role: "dueno", email: "admin@kantado.local", passwordHash: PASS, pinHash: PIN["4444"], station: "sala", hourlyCostCents: 0 },
   { id: "dueno-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Dueña demo", role: "dueno", email: "dueno@kantado.local", passwordHash: PASS, hourlyCostCents: 0 },
   { id: "gerente-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Gerente demo", role: "gerente", email: "gerente@kantado.local", passwordHash: PASS, pinHash: PIN["4444"], station: "sala", hourlyCostCents: 1800 },
   { id: "encargado-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Encargada demo", role: "encargado", pinHash: PIN["4444"], station: "sala", hourlyCostCents: 1500 },
@@ -70,7 +76,10 @@ export function seedShifts(now = new Date()): Shift[] {
 }
 export function seedState(): State { return structuredClone({ users: seedUsers, menu: seedMenu, ingredients: seedIngredients, recipes: seedRecipes, orders: [], shifts: seedShifts(), clocks: [], cash: [], audits: [], proposals: [] }); }
 export type Action = "menu:read" | "order:create" | "order:read" | "order:advance" | "stock:read" | "stock:write" | "staff:read" | "cash:write" | "audit:read";
+/** Admin de pruebas: solo el usuario semilla del tenant demo ficticio. */
+export const isDemoAdmin = (user: User) => user.id === "admin-demo" && user.tenantId === "tenant-demo" && user.role === "dueno";
 export function can(user: User, action: Action) {
+  if (isDemoAdmin(user)) return true;
   if (["dueno", "gerente", "encargado"].includes(user.role)) return true;
   if (action === "menu:read") return true;
   if (action === "order:create") return ["quiosco", "caja", "camarero"].includes(user.role);
@@ -100,9 +109,9 @@ export function createOrderInState(state: State, user: User, input: CreateOrderI
   const existing = state.orders.find((o) => o.tenantId === user.tenantId && o.clientOrderId === input.clientOrderId);
   if (existing) return existing;
   if (!input.clientOrderId || !input.lines.length) throw new Error("Pedido vacío");
-  if (input.channel === "kiosko" && user.role !== "quiosco") throw new Error("El canal quiosco es solo para el dispositivo quiosco");
+  if (input.channel === "kiosko" && user.role !== "quiosco" && !isDemoAdmin(user)) throw new Error("El canal quiosco es solo para el dispositivo quiosco");
   if (input.channel === "kiosko" && input.paymentMethod !== "tarjeta_simulada") throw new Error("En el quiosco no se acepta efectivo: paga con tarjeta o pide en caja");
-  if (input.channel === "tpv" && ["quiosco", "cocina"].includes(user.role)) throw new Error("El TPV es solo para personal autorizado");
+  if (input.channel === "tpv" && ["quiosco", "cocina"].includes(user.role) && !isDemoAdmin(user)) throw new Error("El TPV es solo para personal autorizado");
   if (input.channel !== "kiosko" && input.channel !== "tpv") throw new Error("Canal no válido");
   if (input.paymentMethod !== "tarjeta_simulada" && input.paymentMethod !== "efectivo") throw new Error("Pago no válido");
   const openCash = state.cash.find((c) => sameLocal(user, c) && !c.closedAt);

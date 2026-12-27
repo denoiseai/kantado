@@ -313,7 +313,7 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:3000. Entra como gerente (`gerente@kantado.local` / `kantado123`) o empleado con PIN (caja 1111, cocina 2222, camarero 3333, encargada 4444). Quiosco demo con código 9999. Prueba TPV con descuento, ticket, cocina, personal/fichaje y Admin con stock/mermas/caja ciega.
+Abre http://localhost:3000. Entra como admin demo para probarlo todo sin cambiar de usuario (`admin@kantado.local` / `kantado123`, solo restaurante ficticio) o como gerente (`gerente@kantado.local` / `kantado123`) o empleado con PIN (caja 1111, cocina 2222, camarero 3333, encargada 4444). Quiosco demo con código 9999. Prueba TPV con descuento, ticket, cocina, personal/fichaje y Admin con stock/mermas/caja ciega.
 
 Con MongoDB replica set:
 

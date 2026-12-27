@@ -106,3 +106,36 @@ describe("KANTADO", () => {
     await expect(s.createOrder(q, { clientOrderId: "menu-2", channel: "kiosko", paymentMethod: "tarjeta_simulada", lines: [{ itemId: "burger", qty: 1, modifiers: { size: "grande" } }] })).rejects.toThrow("solo va en menús");
   });
 });
+
+describe("admin demo puede hacer de todo (solo tenant demo)", () => {
+  it("cliente/quiosco, TPV/caja, cocina, stock, personal y MCP sin saltarse confirmaciones", async () => {
+    const { MemoryStore, isDemoAdmin } = await import("./domain");
+    const { handleManagerMcp } = await import("./mcp-gerente");
+    const s = new MemoryStore();
+    const admin = (await s.userByEmail("admin@kantado.local"))!;
+    expect(isDemoAdmin(admin)).toBe(true);
+    expect(isDemoAdmin({ ...admin, tenantId: "tenant-real" })).toBe(false);
+    // Como cliente en quiosco (tarjeta simulada; efectivo en quiosco sigue prohibido).
+    const pedido = await s.createOrder(admin, { clientOrderId: "admin-1", channel: "kiosko", paymentMethod: "tarjeta_simulada", lines: [{ itemId: "burger", qty: 1 }] });
+    await expect(s.createOrder(admin, { clientOrderId: "admin-2", channel: "kiosko", paymentMethod: "efectivo", lines: [{ itemId: "burger", qty: 1 }] })).rejects.toThrow(/efectivo/);
+    // Como cocina por estaciones y pase.
+    await s.advance(admin, pedido.id, "plancha");
+    await s.advance(admin, pedido.id, "plancha");
+    expect((await s.advance(admin, pedido.id, "pase")).status).toBe("entregado");
+    // Caja + TPV con descuento (motivo obligatorio y auditoría, como todos).
+    await s.openCash(admin, 5000);
+    await expect(s.createOrder(admin, { clientOrderId: "admin-3", channel: "tpv", paymentMethod: "efectivo", lines: [{ itemId: "patatas", qty: 1 }], discountPercentBps: 1000 })).rejects.toThrow(/motivo/);
+    await s.createOrder(admin, { clientOrderId: "admin-3", channel: "tpv", paymentMethod: "efectivo", lines: [{ itemId: "patatas", qty: 1 }], discountPercentBps: 1000, discountReason: "prueba admin" });
+    expect((await s.closeCash(admin, 5310)).differenceCents).toBe(0);
+    // Stock, personal/fichaje y auditoría.
+    await s.adjustStock(admin, { ingredientId: "pan", deltaMilli: 10000, type: "entrada", reason: "prueba admin" });
+    expect((await s.staff(admin)).employees.length).toBeGreaterThan(3);
+    await s.clock(admin, { action: "entrada", station: "cocina" });
+    expect((await s.audits(admin)).some((a) => a.detail.includes("prueba admin"))).toBe(true);
+    // Gerente por MCP: proponer no aplica y CONFIRMO sigue obligatorio.
+    const prop = await handleManagerMcp(s, admin, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "proponer_cambio_carta", arguments: { itemId: "burger", precioCentimos: 945, motivo: "prueba" } } }) as { result: { structuredContent: { propuesta: { id: string } } } };
+    const sin = await handleManagerMcp(s, admin, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "confirmar_cambio_carta", arguments: { propuestaId: prop.result.structuredContent.propuesta.id, confirmacion: "si" } } }) as { result: { isError: boolean } };
+    expect(sin.result.isError).toBe(true);
+    expect((await s.menu(admin)).find((m) => m.id === "burger")?.priceCents).toBe(895);
+  });
+});
