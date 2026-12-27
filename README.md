@@ -190,3 +190,7 @@ Ver `AGENTS.md`. Progreso en `PROGRESS.md`.
 ## Licencia
 
 KANTADO es software libre bajo la GNU Affero General Public License v3.0 (AGPL-3.0). Texto completo en [`LICENSE`](LICENSE). Quien lo ofrezca como servicio en red debe publicar el código fuente de su versión modificada.
+
+## Operación completa: recetas, proveedores e ingredientes
+
+Auditoría 2026-12-27 en `docs/ideas.md`: carta, recetas/subrecetas y escandallos, ingredientes, proveedores, compras, recepción con lote/caducidad, stock, mermas, producción, mesas/reservas, canales y delivery, caja/pagos/fiscal, personal, APPCC, clientes, informes, hardware y seguridad/datos, con prioridad MVP/después. En papel queda cubierto el mapa completo; construido aún no.

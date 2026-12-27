@@ -197,3 +197,63 @@ El gerente describe el fallo a Muse y Muse mira el diagnóstico del puesto: cone
 1. MVP que vende: quiosco, TPV, cocina por hora prometida, carta viva con 86, recogida con código, personal con cuadro, fichaje, estaciones y coste en vivo, caja ciega, anti-robo auditado, modo corte visible, accesibilidad, onboarding por fotos, consultas del gerente por Muse, API de lectura, copias probadas, precio llano y salida con datos.
 2. Después, por dolor del restaurante real: WhatsApp, reservas con no-show, fidelización sin app, escandallo vivo, compra sugerida, turnos propuestos según previsión, formación en la app y soporte por Muse.
 3. Cadena y ecosistema: ventanilla, cocina central, marketplace de módulos y hardware certificado.
+
+## Auditoría de operación completa (2026-12-27)
+
+Ángel preguntó si cubrimos todas las necesidades: recetas, proveedores, ingredientes, etc. Respuesta honesta: en papel, tras esta auditoría, sí el mapa completo; construido, aún no. Huecos que faltaban detallados y añadidos:
+
+### Cocina y coste: recetas, ingredientes y escandallos
+
+- **Ingredientes** con unidad de compra y de uso, merma de limpieza, alérgenos, caducidad y stock mínimo por local.
+- **Recetas y subrecetas**: plato, preparación previa y salsa base con cantidades, rendimiento, tiempo, estación y foto de emplatado.
+- **Escandallo** por plato y menú: coste, margen, precio recomendado y aviso bajo margen. Cambia ingrediente o proveedor y se recalcula.
+- **Producción**: lista de preparación del día según previsión y reservas, cantidades a producir, etiquetas con fecha/hora y caducidad.
+- MVP: ingredientes, receta simple, escandallo y descuento de stock al vender. Después: subrecetas, producción y cocina central.
+
+### Proveedores, compras y recepción
+
+- **Proveedores**: contacto, días de reparto, pedido mínimo, precios pactados y productos que sirve cada uno.
+- **Compras**: propuesta por stock/previsión, pedido por WhatsApp/email/PDF, comparación de precios y aprobación del gerente.
+- **Recepción**: albarán en foto, cantidades y precios contra pedido, diferencias, lote y caducidad a APPCC, entrada a stock.
+- **Facturas de proveedor**: foto/PDF, vencimientos, pagos pendientes y exportación a gestoría. Sin prometer contabilidad completa.
+- MVP: proveedores, entrada manual con lote/caducidad y aviso de stock bajo. Después: compra sugerida y factura en foto.
+
+### Stock, mermas e inventario
+
+- Stock por local y almacén, traspasos entre locales, inventario contado con móvil y diferencias auditadas.
+- **Mermas** con motivo: caducado, roto, error cocina, invitación, consumo personal. Coste de merma por día y plato.
+- Caducidades próximas en rojo y sugerencia de usar antes lo que caduca primero.
+- MVP: stock, inventario y merma con motivo. Después: traspasos y previsión fina.
+
+### Sala, mesas y reservas
+
+- Plano de mesas, unir/dividir, traspasar mesa, cuenta por persona, propina y pago partido.
+- Reservas, lista de espera, grupos/eventos con menú cerrado y señal. MVP: mesas y cuenta partida. Después: reservas/no-show y eventos.
+
+### Canales de venta y delivery
+
+- Quiosco, TPV, comandero, QR mesa, online propio, teléfono/voz y ventanilla comparten carta, stock y cocina.
+- Delivery propio con zonas, mínimo, gasto envío y repartidor; integración Glovo/Uber/Just Eat después, con comisión visible por pedido.
+- MVP: quiosco/TPV/comandero/online propio. Después: QR, agregadores y reparto.
+
+### Caja, pagos y fiscal
+
+- Apertura/cierre, caja ciega, arqueo, fondo, retiradas, propinas por empleado, vales, descuentos, invitaciones y devoluciones auditadas.
+- Pago efectivo, tarjeta datáfono USB, Bizum/online después; factura a cliente/empresa, ticket, IVA por canal y VERI*FACTU validado.
+- MVP: caja, arqueo, ticket y registro fiscal preparado. Después: factura empresa, vales y Bizum.
+
+### Clientes e informes
+
+- Cliente con teléfono, alergias, preferencias, historial, puntos sin app y consentimiento RGPD. Sin vender datos.
+- Informes: ventas por hora/canal/plato/local, margen, coste personal, mermas, anulaciones, stock, proveedores y cierre diario para gestoría.
+- MVP: informes básicos y exportación. Después: fidelización y previsión.
+
+### Hardware, seguridad y datos
+
+- Impresoras por estación, cajón, báscula, etiquetas, pantalla cliente/recogida, lector QR y datáfono certificado USB.
+- Roles/PIN, tenant aislado, auditoría, copias probadas, exportación total, RGPD, cifrado en tránsito y permisos por local.
+- MVP: impresora, cajón, roles, copias y exportación. Después: báscula/etiquetas y hardware certificado.
+
+### Lo que queda fuera o no se promete
+
+Nóminas completas, contabilidad completa, repartidores propios como flota, certificación ISO/APPCC, fiscal/pago sin validar, compatibilidad con todo hardware y producción sin restaurante real.

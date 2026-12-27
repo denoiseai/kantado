@@ -92,3 +92,9 @@
 - Preparación para ISO 22000, ISO 9001, UNE 167012 y Q Calidad Turística sin prometer certificación: certifica una entidad externa tras auditar el restaurante real.
 - MVP: registros manuales rápidos y exportación. Después: sondas/sensores, alertas sanitarias por lote y panel de preparación de auditoría.
 - Pendiente: diseñar modelo de datos APPCC y tests de trazabilidad y aislamiento por tenant/local; no bloquea montar quiosco + cocina + TPV.
+
+## 2026-12-27 — Auditoría operación completa
+
+- Ángel preguntó si KANTADO cubre recetas, proveedores, ingredientes, etc.
+- Auditoría contra operación completa en `docs/ideas.md`: añadidos detalle de ingredientes, recetas/subrecetas, escandallos, producción, proveedores, compras, recepción, facturas proveedor, stock, mermas, mesas/reservas/eventos, canales/delivery/agregadores, caja/propinas/vales/devoluciones, clientes/RGPD, informes, hardware y seguridad/datos, con MVP/después.
+- Conclusión: mapa completo en papel; nada de esto está construido aún.
