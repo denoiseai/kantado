@@ -196,4 +196,6 @@
 - Sin `MONGODB_URI` la demo usa memoria local con restaurante ficticio y aviso demo permanente en cabecera; datos reiniciables, cobro simulado. Mongo Atlas M0 o VPS UE después con `MONGODB_URI` secreta.
 - Alternativa Render free en `render.yaml`. Detalle y pasos en `docs/despliegue-gratuito.md`.
 - Probado en local: 8 tests en verde y build Next en verde con aviso demo.
-- Bloqueo: Vercel no está conectado a Muse. Falta que Ángel conecte Vercel una vez; después Muse despliega y devuelve el enlace verificado.
+- Vercel conectado por Ángel el 2026-12-27. Despliegue hecho en plan Hobby, sin variables de entorno, sin tarjeta ni pago: https://kantado.vercel.app
+- Verificado público: portada con aviso demo y restaurante ficticio, `/login` con accesos demo, `/kiosko` y `/cocina` cargan. Pedido en vivo no probado desde el navegador de lectura; sí probado en local en tandas anteriores.
+- Nota: Vercel no tiene Login Connection de GitHub, así que esta versión se subió por ficheros desde el repo local. Enlazar GitHub en Vercel queda pendiente para despliegues automáticos desde `denoiseai/kantado`.
