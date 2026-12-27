@@ -41,3 +41,15 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
 .demo3d-tasks span{background:#fff7e6;border:1px solid #ead9bd;border-radius:99px;padding:3px 8px;font-size:12px;font-weight:800;color:#92400e}
 .demo3d-tasks span.hecha{background:#dcfce7;color:#166534}
 .demo3d-tasks span.haciendo{background:#fef3c7;color:#92400e}
+
+.demo3d-supplies{background:white;border:1px solid #ead9bd;border-radius:15px;padding:10px 12px;margin:0 0 11px}
+.demo3d-supplies strong{display:block;margin-bottom:7px}
+.demo3d-supplies div{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.demo3d-supplies span{font-size:11px;font-weight:700;background:#fff7e6;border-radius:9px;padding:5px 7px}
+.demo3d-supplies span.low{background:#fee2e2;color:#991b1b}
+.demo3d-bins{display:grid;gap:6px;background:white;border:1px solid #ead9bd;border-radius:15px;padding:10px 12px;margin:0 0 11px}
+.demo3d-bins div{display:grid;grid-template-columns:105px 1fr;align-items:center;gap:8px;font-size:12px;font-weight:800}
+.demo3d-bins i{display:block;height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden}
+.demo3d-bins b{display:block;height:100%;background:#92400e;transition:width .25s}
+.demo3d-bins b.envases{background:#eab308}.demo3d-bins b.papel{background:#2563eb}
+@media(max-width:700px){.demo3d-supplies div{grid-template-columns:1fr}.demo3d-supplies span:nth-child(n+7){display:none}}

@@ -90,6 +90,39 @@ export function createRandomOrder(sequence: number, random: () => number = Math.
   };
 }
 
+/** Un solo pedido para todo el grupo: un plato principal por persona y bebida para cada uno. */
+export function createGroupOrder(sequence: number, partySize: number, random: () => number = Math.random): DemoOrder {
+  const size = Math.max(1, Math.min(6, Math.floor(partySize)));
+  const order = createRandomOrder(sequence, random);
+  if (size === 1) return order;
+  const items = [...order.items];
+  for (let i = 1; i < size; i++) {
+    const main = DEMO_MENU[Math.floor(random() * 3)];
+    items.push(main);
+    if (!main.includesDrink) items.push(DEMO_MENU[5]);
+  }
+  const byStation = new Map<DemoStation, DemoKitchenTask>();
+  for (const item of items) {
+    const parts = item.components ?? (item.station === "bebidas" ? [] : [{ station: item.station, label: item.name, seconds: item.seconds }]);
+    for (const part of parts) {
+      const current = byStation.get(part.station);
+      if (current) { current.seconds += part.seconds; current.label += ` + ${part.label}`; }
+      else byStation.set(part.station, { ...part });
+    }
+  }
+  const tasks = [...byStation.values()];
+  const byId = new Map(tasks.map((task) => [task.station, task.seconds]));
+  const slowest = Math.max((byId.get("parrilla") ?? 0) + (byId.get("montaje") ?? 0), byId.get("fritos") ?? 0);
+  return {
+    ...order,
+    items,
+    totalCents: items.reduce((sum, item) => sum + item.priceCents, 0),
+    cookSeconds: slowest + ASSEMBLY_SECONDS,
+    tasks,
+    includesDrink: true,
+  };
+}
+
 export function formatEuro(cents: number): string {
   return `${(cents / 100).toFixed(2).replace(".", ",")} €`;
 }
@@ -112,4 +145,161 @@ export function orderStatusLabel(status: string): string {
     listo: "Listo para recoger",
     entregado: "Entregado",
   }[status] ?? status;
+}
+
+export type DemoSupplyId =
+  | "carne" | "pan" | "queso" | "verdura" | "patatas" | "croquetas"
+  | "aceite" | "vasos" | "bebida" | "hielo" | "salsas" | "servilletas" | "bolsas" | "limpieza";
+
+export type DemoSupply = {
+  id: DemoSupplyId;
+  label: string;
+  unit: string;
+  /** Dónde se usa: estación de cocina, bebidas, sala o caja. */
+  place: DemoStation | "bebidas" | "sala" | "caja";
+  /** Existencias listas para usar en el puesto. */
+  station: number;
+  /** Existencias guardadas en almacén/nevera/congelador. */
+  warehouse: number;
+  /** Por debajo de esto en el puesto toca reponer desde almacén. */
+  lowAt: number;
+  /** Cantidad que trae una caja/bolsa al reponer. */
+  pack: number;
+  storage: "almacén" | "nevera" | "congelador";
+};
+
+export const DEMO_SUPPLIES: DemoSupply[] = [
+  { id: "carne", label: "Carne", unit: "uds.", place: "parrilla", station: 14, warehouse: 36, lowAt: 6, pack: 12, storage: "nevera" },
+  { id: "pan", label: "Pan", unit: "uds.", place: "montaje", station: 14, warehouse: 36, lowAt: 6, pack: 12, storage: "almacén" },
+  { id: "queso", label: "Queso", unit: "lonchas", place: "montaje", station: 18, warehouse: 40, lowAt: 7, pack: 16, storage: "nevera" },
+  { id: "verdura", label: "Verdura", unit: "raciones", place: "montaje", station: 12, warehouse: 28, lowAt: 5, pack: 10, storage: "nevera" },
+  { id: "patatas", label: "Patatas", unit: "raciones", place: "fritos", station: 14, warehouse: 38, lowAt: 6, pack: 12, storage: "congelador" },
+  { id: "croquetas", label: "Croquetas", unit: "raciones", place: "fritos", station: 10, warehouse: 28, lowAt: 5, pack: 10, storage: "congelador" },
+  { id: "aceite", label: "Aceite", unit: "usos", place: "fritos", station: 18, warehouse: 30, lowAt: 6, pack: 12, storage: "almacén" },
+  { id: "vasos", label: "Vasos", unit: "uds.", place: "bebidas", station: 22, warehouse: 60, lowAt: 8, pack: 24, storage: "almacén" },
+  { id: "bebida", label: "Bebida", unit: "vasos", place: "bebidas", station: 26, warehouse: 60, lowAt: 9, pack: 24, storage: "almacén" },
+  { id: "hielo", label: "Hielo", unit: "vasos", place: "bebidas", station: 24, warehouse: 54, lowAt: 8, pack: 20, storage: "congelador" },
+  { id: "salsas", label: "Salsas", unit: "sobres", place: "sala", station: 28, warehouse: 70, lowAt: 9, pack: 24, storage: "almacén" },
+  { id: "servilletas", label: "Servilletas", unit: "uds.", place: "sala", station: 30, warehouse: 80, lowAt: 10, pack: 30, storage: "almacén" },
+  { id: "bolsas", label: "Bolsas", unit: "uds.", place: "caja", station: 16, warehouse: 44, lowAt: 6, pack: 16, storage: "almacén" },
+  { id: "limpieza", label: "Limpieza", unit: "usos", place: "sala", station: 14, warehouse: 30, lowAt: 5, pack: 10, storage: "almacén" },
+];
+
+export function createDemoSupplies(): DemoSupply[] {
+  return DEMO_SUPPLIES.map((supply) => ({ ...supply }));
+}
+
+/** Ingredientes que consume una tarea al empezar, según lo que cocina. */
+export function taskConsumption(task: DemoKitchenTask): Partial<Record<DemoSupplyId, number>> {
+  const label = task.label.toLowerCase();
+  const count = (word: string) => label.split(word).length - 1;
+  const burgers = count("carne") || count("montar hamburguesa");
+  const fries = count("patatas");
+  const croquettes = count("croquetas");
+  const salads = count("ensalada");
+  if (task.station === "parrilla") return burgers ? { carne: burgers } : {};
+  if (task.station === "fritos") {
+    return {
+      ...(fries ? { patatas: fries } : {}),
+      ...(croquettes ? { croquetas: croquettes } : {}),
+      ...((fries || croquettes) ? { aceite: 1 } : {}),
+    };
+  }
+  const cheese = label.includes("alergia sin queso") ? 0 : burgers;
+  return {
+    ...(burgers ? { pan: burgers, verdura: burgers } : {}),
+    ...(cheese ? { queso: cheese } : {}),
+    ...(salads ? { verdura: salads } : {}),
+  };
+}
+
+export function supplyById(supplies: DemoSupply[], id: DemoSupplyId): DemoSupply {
+  return supplies.find((supply) => supply.id === id)!;
+}
+
+export function missingSupplies(
+  supplies: DemoSupply[],
+  consumption: Partial<Record<DemoSupplyId, number>>,
+): DemoSupply[] {
+  return (Object.entries(consumption) as [DemoSupplyId, number][])
+    .filter(([id, amount]) => supplyById(supplies, id).station < amount)
+    .map(([id]) => supplyById(supplies, id));
+}
+
+/** Descuenta solo si hay de todo; si falta algo no toca nada. */
+export function consumeSupplies(
+  supplies: DemoSupply[],
+  consumption: Partial<Record<DemoSupplyId, number>>,
+): boolean {
+  if (missingSupplies(supplies, consumption).length) return false;
+  for (const [id, amount] of Object.entries(consumption) as [DemoSupplyId, number][]) {
+    supplyById(supplies, id).station -= amount;
+  }
+  return true;
+}
+
+/** Mueve una caja del almacén al puesto. Devuelve cuánto se movió. */
+export function restockSupply(supply: DemoSupply): number {
+  const moved = Math.min(supply.pack, supply.warehouse);
+  supply.warehouse -= moved;
+  supply.station += moved;
+  return moved;
+}
+
+export function lowSupplies(supplies: DemoSupply[]): DemoSupply[] {
+  return supplies.filter((supply) => supply.station <= supply.lowAt);
+}
+
+export function warehouseLow(supplies: DemoSupply[]): DemoSupply[] {
+  return supplies.filter((supply) => supply.warehouse <= supply.pack);
+}
+
+/** El proveedor repone el almacén; no toca lo que hay en los puestos. */
+export function receiveSupplierDelivery(supplies: DemoSupply[]): number {
+  let boxes = 0;
+  for (const supply of supplies) {
+    if (supply.warehouse <= supply.pack * 2) {
+      supply.warehouse += supply.pack * 3;
+      boxes += 1;
+    }
+  }
+  return boxes;
+}
+
+export type DemoBinId = "organico" | "envases" | "papel";
+export type DemoBins = Record<DemoBinId, number>; // 0..100 % lleno
+
+export const BIN_LABELS: Record<DemoBinId, string> = {
+  organico: "Orgánico",
+  envases: "Envases",
+  papel: "Papel",
+};
+
+export function createDemoBins(): DemoBins {
+  return { organico: 12, envases: 9, papel: 7 };
+}
+
+/** Restos de una bandeja al terminar de comer. */
+export function addTrayWaste(bins: DemoBins, withDrink: boolean): DemoBins {
+  bins.organico = Math.min(100, bins.organico + 9);
+  bins.envases = Math.min(100, bins.envases + (withDrink ? 8 : 4));
+  bins.papel = Math.min(100, bins.papel + 5);
+  return bins;
+}
+
+/** Merma de cocina: algo se cae, se quema o caduca. */
+export function addKitchenWaste(bins: DemoBins): DemoBins {
+  bins.organico = Math.min(100, bins.organico + 6);
+  bins.papel = Math.min(100, bins.papel + 2);
+  return bins;
+}
+
+export function fullestBin(bins: DemoBins): { id: DemoBinId; level: number } {
+  return (Object.entries(bins) as [DemoBinId, number][])
+    .map(([id, level]) => ({ id, level }))
+    .sort((a, b) => b.level - a.level)[0];
+}
+
+export function emptyBin(bins: DemoBins, id: DemoBinId): void {
+  bins[id] = 0;
 }

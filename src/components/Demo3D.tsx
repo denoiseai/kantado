@@ -3,8 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import {
-  ASSEMBLY_SECONDS, DRINK_FILL_SECONDS, createRandomOrder, formatClock, formatEuro,
-  orderStatusLabel, stationLabel, type DemoOrder, type DemoStation,
+  ASSEMBLY_SECONDS, BIN_LABELS, DRINK_FILL_SECONDS, addKitchenWaste, addTrayWaste,
+  consumeSupplies, createDemoBins, createDemoSupplies, createGroupOrder, emptyBin,
+  formatClock, formatEuro, fullestBin, lowSupplies, missingSupplies, orderStatusLabel,
+  receiveSupplierDelivery, restockSupply, stationLabel, supplyById, taskConsumption,
+  warehouseLow, type DemoBinId, type DemoBins, type DemoOrder, type DemoStation,
+  type DemoSupply, type DemoSupplyId,
 } from "@/lib/demo3d";
 
 type CameraMode = "auto" | "general" | "quiosco" | "cocina" | "recogida";
@@ -19,12 +23,23 @@ type PanelState = {
   salesCents: number; served: number; active: number; averageSeconds: number;
   orders: PanelOrder[]; readyCodes: string[]; event: string; cashier: string; tablesFree: number; tablesTotal: number;
   stations: { station: DemoStation; queued: number; working: string }[];
+  supplies: { id: DemoSupplyId; label: string; station: number; warehouse: number; low: boolean }[];
+  bins: DemoBins; tablesDirty: number; wasteKg: number; cleaner: string;
+  temps: string; oilQuality: number; cashCents: number; cardCents: number; incident: string;
 };
 
 type Person = ReturnType<typeof makePerson>;
+type Companion = Person & { path: THREE.Vector3[]; seatIndex: number; child: boolean; bathroomTimer: number };
 type Actor = Person & {
   id: number;
-  channel: "quiosco" | "caja";
+  channel: "quiosco" | "caja" | "online";
+  partySize: number;
+  companions: Companion[];
+  allergy: boolean;
+  accessible: boolean;
+  payment: "tarjeta" | "efectivo" | "online";
+  tableIndex?: number;
+  waitingSeated: boolean;
   phase: "entra" | "cola" | "pide" | "bebidas" | "espera" | "recoge" | "come" | "sale";
   path: THREE.Vector3[];
   timer: number;
@@ -41,7 +56,7 @@ type Actor = Person & {
 };
 
 type Worker = Person & {
-  role: DemoStation | "caja";
+  role: DemoStation | "caja" | "sala";
   name: string;
   home: THREE.Vector3;
   path: THREE.Vector3[];
@@ -51,6 +66,11 @@ type Worker = Person & {
   task?: KitchenTask;
   idleTimer: number;
   idleFlip: boolean;
+  supplyId?: DemoSupplyId;
+  binId?: DemoBinId;
+  tableIndex?: number;
+  job?: string;
+  breakAt: number;
 };
 
 const COLORS = [0x2563eb, 0xdc2626, 0x16a34a, 0x9333ea, 0xea580c, 0x0891b2, 0xdb2777, 0x65a30d];
@@ -131,9 +151,24 @@ function makePerson(color: number, staff = false) {
   cylinder(cup, 0.095, 0.05, [0, 0.15, 0], 0xdc2626);
   const straw = cylinder(cup, 0.018, 0.3, [0.04, 0.24, 0], 0x2563eb); straw.rotation.z = -0.25;
   cup.visible = false; body.add(cup);
+  const bag = new THREE.Group(); bag.position.set(0, 1.02, 0.46);
+  box(bag, [0.52, 0.62, 0.34], [0, 0, 0], 0xd6a35c);
+  box(bag, [0.4, 0.08, 0.05], [0, 0.36, 0], 0x92400e);
+  bag.visible = false; body.add(bag);
+  const wheelchair = new THREE.Group();
+  box(wheelchair, [0.62, 0.1, 0.58], [0, 0.52, 0], 0x1f2937);
+  box(wheelchair, [0.62, 0.72, 0.1], [0, 0.92, -0.3], 0x1f2937);
+  [-0.38, 0.38].forEach((x) => {
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 8, 24), material(0x111827));
+    wheel.position.set(x, 0.36, -0.08); wheel.rotation.y = Math.PI / 2; wheel.castShadow = true; wheelchair.add(wheel);
+    const small = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 18), material(0x374151));
+    small.position.set(x * 0.82, 0.14, 0.34); small.rotation.y = Math.PI / 2; wheelchair.add(small);
+  });
+  box(wheelchair, [0.5, 0.05, 0.24], [0, 0.14, 0.42], 0x475569);
+  wheelchair.visible = false; group.add(wheelchair);
   const label = textSprite("", 0.62, "#ffffff", "#21160a");
   label.position.y = 2.45; label.visible = false; group.add(label);
-  return { group, body, leftArm, rightArm, leftLeg, rightLeg, tray, carry, cup, label };
+  return { group, body, leftArm, rightArm, leftLeg, rightLeg, tray, carry, cup, bag, wheelchair, label };
 }
 
 type Monitor = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; texture: THREE.CanvasTexture };
@@ -221,10 +256,63 @@ function buildRestaurant(scene: THREE.Scene) {
     cylinder(root, 0.72, 0.12, [x, 0.78, z], 0xffffff);
     cylinder(root, 0.09, 0.75, [x, 0.38, z], 0x92400e);
     [[-0.95, 0], [0.95, 0], [0, -0.95], [0, 0.95]].forEach(([dx, dz]) => {
-      box(root, [0.48, 0.12, 0.48], [x + dx, 0.48, z + dz], 0xf59e0b);
-      box(root, [0.48, 0.62, 0.1], [x + dx, 0.82, z + dz + (dz < 0 ? -0.2 : dz > 0 ? 0.2 : 0)], 0xb45309);
+      box(root, [0.52, 0.12, 0.52], [x + dx, 0.48, z + dz], 0xf59e0b);
+      const backX = dx === 0 ? x : x + dx + Math.sign(dx) * 0.27;
+      const backZ = dz === 0 ? z : z + dz + Math.sign(dz) * 0.27;
+      box(root, dx === 0 ? [0.52, 0.68, 0.1] : [0.1, 0.68, 0.52], [backX, 0.86, backZ], 0xb45309);
+      [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([lx, lz]) =>
+        cylinder(root, 0.035, 0.46, [x + dx + lx, 0.23, z + dz + lz], 0x92400e));
     });
   });
+
+  // Almacén, nevera y congelador a la izquierda de cocina
+  box(root, [1.15, 2.25, 1.15], [-8.65, 1.13, -5.45], 0xdbeafe);
+  box(root, [0.08, 1.7, 0.9], [-8.03, 1.15, -5.45], 0x7dd3fc);
+  const fridgeSign = textSprite("NEVERA 3°C", 0.66, "#0369a1");
+  fridgeSign.position.set(-8.55, 2.55, -5.45); root.add(fridgeSign);
+  box(root, [1.15, 2.25, 1.15], [-8.65, 1.13, -4.05], 0xe0f2fe);
+  box(root, [0.08, 1.7, 0.9], [-8.03, 1.15, -4.05], 0x38bdf8);
+  const freezerSign = textSprite("CONGELADOR -18°C", 0.72, "#075985");
+  freezerSign.position.set(-8.45, 2.55, -4.05); root.add(freezerSign);
+  for (let shelf = 0; shelf < 3; shelf++) {
+    box(root, [0.72, 0.08, 1.65], [-8.72, 0.55 + shelf * 0.62, -2.45], 0x92400e);
+    for (let i = 0; i < 3; i++) box(root, [0.48, 0.42, 0.42], [-8.72, 0.82 + shelf * 0.62, -3.0 + i * 0.55], [0xd6a35c, 0xfacc15, 0x86efac][(shelf + i) % 3]);
+  }
+  const storeSign = textSprite("ALMACÉN", 0.78, "#92400e");
+  storeSign.position.set(-8.45, 2.55, -2.45); root.add(storeSign);
+  box(root, [0.12, 2.2, 1.05], [-9.28, 1.1, -1.15], 0x475569);
+  const serviceSign = textSprite("PROVEEDOR", 0.62, "#475569");
+  serviceSign.position.set(-8.75, 2.45, -1.15); root.add(serviceSign);
+
+  // Salsas, servilletas e hielo junto a bebidas
+  box(root, [1.25, 0.95, 0.62], [7.55, 0.48, 0.75], 0xffffff);
+  box(root, [1.05, 0.12, 0.45], [7.55, 1.02, 0.75], 0xfde68a);
+  [-0.35, 0, 0.35].forEach((dx, i) => cylinder(root, 0.11, 0.34, [7.55 + dx, 1.25, 0.75], [0xdc2626, 0xfacc15, 0xffffff][i]));
+  const sauceSign = textSprite("SALSAS · SERVILLETAS", 0.78, "#b45309");
+  sauceSign.position.set(7.55, 1.85, 0.75); root.add(sauceSign);
+
+  // Recogida online / rider y ventana de entrega
+  box(root, [1.35, 1.55, 0.55], [4.95, 0.78, -3.55], 0x14532d);
+  box(root, [1.1, 0.12, 0.42], [4.95, 1.25, -3.25], 0xbbf7d0);
+  box(root, [1.1, 0.12, 0.42], [4.95, 0.82, -3.25], 0xbbf7d0);
+  const onlineSign = textSprite("ONLINE · RIDER", 0.78, "#14532d");
+  onlineSign.position.set(4.95, 2.0, -3.45); root.add(onlineSign);
+
+  // Baños accesibles y rincón de descanso del personal
+  box(root, [1.55, 2.35, 1.25], [8.55, 1.18, 5.15], 0xe0f2fe);
+  box(root, [0.72, 1.75, 0.08], [8.35, 0.9, 4.5], 0x0369a1);
+  const wcSign = textSprite("WC ♿", 0.78, "#0369a1");
+  wcSign.position.set(8.45, 2.65, 5.0); root.add(wcSign);
+  box(root, [1.35, 0.12, 0.72], [-8.45, 0.72, 2.9], 0xffffff);
+  box(root, [0.48, 0.48, 0.48], [-8.75, 0.25, 3.65], 0xf59e0b);
+  box(root, [0.48, 0.48, 0.48], [-8.05, 0.25, 3.65], 0xf59e0b);
+  const breakSign = textSprite("DESCANSO", 0.66, "#475569");
+  breakSign.position.set(-8.45, 1.55, 2.9); root.add(breakSign);
+  // Contenedor exterior para vaciar cubos
+  box(root, [1.35, 1.15, 0.9], [-8.45, 0.58, 5.65], 0x166534);
+  box(root, [1.45, 0.12, 1.0], [-8.45, 1.22, 5.65], 0x14532d);
+  const containerSign = textSprite("CONTENEDOR", 0.66, "#166534");
+  containerSign.position.set(-8.45, 1.7, 5.65); root.add(containerSign);
 
   box(root, [3.2, 0.08, 0.7], [-6.2, 0.05, 6.05], 0x16a34a);
   const entry = textSprite("ENTRADA", 0.8, "#16a34a");
@@ -246,6 +334,9 @@ export default function Demo3D() {
     salesCents: 0, served: 0, active: 0, averageSeconds: 0, orders: [], readyCodes: [],
     event: "Equipo fichado en sus estaciones · abriendo", cashier: "En pedidos TPV", tablesFree: TABLES.length, tablesTotal: TABLES.length,
     stations: (["parrilla", "montaje", "fritos"] as DemoStation[]).map((station) => ({ station, queued: 0, working: "Libre" })),
+    supplies: createDemoSupplies().map((supply) => ({ id: supply.id, label: supply.label, station: supply.station, warehouse: supply.warehouse, low: false })),
+    bins: createDemoBins(), tablesDirty: 0, wasteKg: 0, cleaner: "En sala",
+    temps: "Nevera 3°C · Congelador -18°C · APPCC al día", oilQuality: 100, cashCents: 0, cardCents: 0, incident: "Sin incidencias",
   });
   const controlsRef = useRef({ paused, speed, cameraMode, spawn: () => {} });
   controlsRef.current.paused = paused;
@@ -276,11 +367,50 @@ export default function Demo3D() {
     const kitchenMonitor = makeMonitor(scene, -3.4, 4.9);
     const pickupMonitor = makeMonitor(scene, 3.15, 4.1);
 
-    // Papelera / bandejas junto a la salida de mesas
-    box(scene, [0.8, 1.05, 0.65], [0.2, 0.53, 5.85], 0x475569);
-    box(scene, [0.62, 0.1, 0.45], [0.2, 1.1, 5.85], 0x111827);
+    // Cubos de basura/reciclaje y mueble de bandejas junto a las mesas
+    const binDefs: { id: DemoBinId; x: number; color: number; sign: string }[] = [
+      { id: "organico", x: -0.85, color: 0x92400e, sign: "ORGÁNICO" },
+      { id: "envases", x: 0.05, color: 0xfacc15, sign: "ENVASES" },
+      { id: "papel", x: 0.95, color: 0x2563eb, sign: "PAPEL" },
+    ];
+    const binLevels = {} as Record<DemoBinId, THREE.Mesh>;
+    for (const def of binDefs) {
+      box(scene, [0.72, 1.08, 0.62], [def.x, 0.54, 5.85], def.color);
+      box(scene, [0.56, 0.1, 0.46], [def.x, 1.13, 5.85], 0x111827);
+      const level = box(scene, [0.58, 0.9, 0.05], [def.x, 0.5, 5.52], 0x1f2937);
+      level.scale.y = 0.12;
+      binLevels[def.id] = level;
+      const sign = textSprite(def.sign, 0.58, def.id === "envases" ? "#a16207" : def.id === "papel" ? "#1d4ed8" : "#92400e");
+      sign.position.set(def.x, 1.62, 5.85); scene.add(sign);
+    }
+    box(scene, [0.85, 1.12, 0.65], [1.95, 0.56, 5.85], 0x475569);
+    const trayStack: THREE.Mesh[] = [];
+    for (let i = 0; i < 8; i++) {
+      const tray = box(scene, [0.66, 0.045, 0.46], [1.95, 0.28 + i * 0.09, 5.85], 0xb45309);
+      tray.visible = i < 2; trayStack.push(tray);
+    }
     const trashSign = textSprite("BANDEJAS", 0.62, "#475569");
-    trashSign.position.set(0.2, 1.65, 5.85); scene.add(trashSign);
+    trashSign.position.set(1.95, 1.62, 5.85); scene.add(trashSign);
+    // Cajas del proveedor en almacén y cajones de ingredientes en estaciones
+    const warehouseBoxes = Array.from({ length: 10 }, (_, i) => {
+      const crate = box(scene, [0.52, 0.42, 0.52], [-7.65 + (i % 2) * 0.62, 0.24 + Math.floor(i / 2) * 0.46, -1.55], [0xd6a35c, 0x86efac, 0xfacc15][i % 3]);
+      crate.visible = i < 7; return crate;
+    });
+    const stationCrates = (["parrilla", "montaje", "fritos"] as DemoStation[]).map((station) => {
+      const crate = box(scene, [0.58, 0.42, 0.48], [STATION_X[station] + 0.78, 1.42, -4.95], 0xd6a35c);
+      return { station, crate };
+    });
+    const drinkCrates = [0, 1, 2].map((i) => box(scene, [0.45, 0.38, 0.45], [8.15, 0.22 + i * 0.42, 0.15], 0x93c5fd));
+    // Derrame e incidencia de sala
+    const spill = new THREE.Group(); spill.position.set(2.6, 0.03, 2.2); spill.visible = false; scene.add(spill);
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.62, 24), material(0x38bdf8));
+    puddle.rotation.x = -Math.PI / 2; spill.add(puddle);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 18), material(0xf97316));
+    cone.position.set(0.55, 0.32, 0.2); cone.castShadow = true; spill.add(cone);
+    const spillSign = textSprite("DERRAME", 0.55, "#ea580c");
+    spillSign.position.set(0, 1.0, 0); spill.add(spillSign);
+    const kioskJamSign = textSprite("QUIOSCO AVERIADO", 0.72, "#dc2626");
+    kioskJamSign.position.set(-6.8, 2.25, 1.1); kioskJamSign.visible = false; scene.add(kioskJamSign);
 
     const passTrays = Array.from({ length: 5 }, (_, i) => {
       const tray = new THREE.Group();
@@ -295,57 +425,139 @@ export default function Demo3D() {
       { role: "montaje", name: "Montaje hamburguesas", home: new THREE.Vector3(STATION_X.montaje, 0, -5.5), color: 0xdc2626 },
       { role: "fritos", name: "Fritos", home: new THREE.Vector3(STATION_X.fritos, 0, -5.5), color: 0xea580c },
       { role: "caja", name: "Pedidos TPV", home: CAJA_HOME.clone(), color: 0x2563eb },
+      { role: "sala", name: "Sala · limpieza", home: new THREE.Vector3(2.9, 0, 4.65), color: 0x16a34a },
     ];
     const workers: Worker[] = workerDefs.map((def) => {
       const person = makePerson(def.color, true);
       person.group.position.copy(def.home);
       setLabel(person.label, def.name, "#ffffff", "#21160a");
       scene.add(person.group);
-      return { ...person, ...def, path: [], state: "libre", timer: 0, idleTimer: 20 + Math.random() * 30, idleFlip: false };
+      return { ...person, ...def, path: [], state: def.role === "caja" ? "caja" : "libre", timer: 0, idleTimer: 20 + Math.random() * 30, idleFlip: false, breakAt: 1500 + Math.random() * 1800 };
     });
     const cashier = workers[3];
+    const cleaner = workers[4];
 
     let sequence = 0;
     let salesCents = 0;
     let served = 0;
     let waitTotal = 0;
-    let event = "Equipo fichado: TPV, parrilla, montaje y fritos · abriendo";
+    let event = "Equipo fichado: TPV, parrilla, montaje, fritos y sala · abriendo";
+    const supplies = createDemoSupplies();
+    const bins = createDemoBins();
+    let wasteKg = 0;
+    let trayCount = 2;
+    let oilQuality = 100;
+    let cashCents = 0;
+    let cardCents = 0;
+    let incident = "Sin incidencias";
+    let temps = "Nevera 3°C · Congelador -18°C · APPCC al día";
+    let appccTimer = 420;
+    let bathroomTimer = 720;
+    let spillTimer = 900 + Math.random() * 700;
+    let kioskJamTimer = 1200 + Math.random() * 900;
+    let kioskJamUntil = 0;
+    let supplierTimer = 1500;
+    let expiryTimer = 1100;
+    let onlineTimer = 260 + Math.random() * 240;
+    let arqueoTimer = 900;
+    let rotationTimer = 1800;
     let elapsed = 0;
     let spawnTimer = 35; // primero el equipo en su estación, luego la clientela
     let panelTimer = 0;
     let monitorTimer = 0;
     const actors: Actor[] = [];
-    const tableTakenBy = new Map<number, number>(); // mesa -> cliente
-    const tableTrays = TABLES.map(([x, z]) => {
-      const tray = new THREE.Group(); tray.position.set(x, 0.9, z + 0.28);
-      box(tray, [0.62, 0.04, 0.42], [0, 0, 0], 0xb45309);
-      cylinder(tray, 0.14, 0.12, [-0.13, 0.08, 0], 0xfacc15);
-      cylinder(tray, 0.08, 0.24, [0.17, 0.13, 0], 0xdc2626);
-      tray.visible = false; scene.add(tray); return tray;
+    const tableTakenBy = new Map<number, number>(); // mesa -> cliente/grupo
+    const tableDirty = new Set<number>();
+    const tableFood = TABLES.map(([x, z]) => {
+      const tray = new THREE.Group(); tray.position.set(x, 0.9, z + 0.3);
+      box(tray, [0.78, 0.04, 0.5], [0, 0, 0], 0xb45309);
+      const food = new THREE.Group(); tray.add(food);
+      // Hamburguesa visible: pan, carne, queso, verdura y pan
+      cylinder(food, 0.17, 0.055, [-0.18, 0.055, 0], 0xf59e0b);
+      cylinder(food, 0.16, 0.06, [-0.18, 0.11, 0], 0x7c2d12);
+      cylinder(food, 0.175, 0.025, [-0.18, 0.15, 0], 0xfacc15);
+      cylinder(food, 0.17, 0.035, [-0.18, 0.18, 0], 0x22c55e);
+      const bunTop = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), material(0xf59e0b));
+      bunTop.position.set(-0.18, 0.2, 0); bunTop.castShadow = true; food.add(bunTop);
+      box(food, [0.2, 0.16, 0.2], [0.12, 0.1, -0.08], 0xdc2626);
+      for (let i = 0; i < 6; i++) box(food, [0.035, 0.24, 0.035], [0.06 + (i % 3) * 0.06, 0.24, -0.13 + Math.floor(i / 3) * 0.09], 0xfacc15);
+      cylinder(food, 0.085, 0.27, [0.28, 0.15, 0.1], 0xffffff);
+      cylinder(food, 0.09, 0.05, [0.28, 0.3, 0.1], 0xdc2626);
+      box(food, [0.2, 0.025, 0.16], [0.02, 0.04, 0.17], 0xffffff);
+      tray.visible = false; scene.add(tray);
+      return { tray, food };
     });
+    const tableTrays = tableFood.map((item) => item.tray);
+    const tableDirtyProps = TABLES.map(([x, z]) => {
+      const dirty = new THREE.Group(); dirty.position.set(x, 0.88, z + 0.18);
+      box(dirty, [0.28, 0.03, 0.2], [-0.12, 0, 0], 0xffffff);
+      cylinder(dirty, 0.07, 0.2, [0.18, 0.1, 0.05], 0xe5e7eb);
+      for (let i = 0; i < 7; i++) cylinder(dirty, 0.025, 0.025, [-0.25 + i * 0.07, 0.02, 0.14 - (i % 3) * 0.07], 0xb45309);
+      dirty.visible = false; scene.add(dirty); return dirty;
+    });
+    // Proveedor que entra por la puerta de servicio con cajas
+    const supplier = makePerson(0x475569, true);
+    supplier.group.position.set(-9.7, 0, -1.15);
+    supplier.carry.visible = true; supplier.carry.scale.set(1.35, 2.4, 1.2);
+    setLabel(supplier.label, "Proveedor", "#475569");
+    supplier.group.visible = false; scene.add(supplier.group);
+    let supplierState: "fuera" | "entra" | "deja" | "sale" = "fuera";
+    let supplierPath: THREE.Vector3[] = [];
+    let supplierTimerState = 0;
 
     const v = (x: number, z: number) => new THREE.Vector3(x, 0, z);
     const setPath = (mover: { path: THREE.Vector3[] }, points: THREE.Vector3[]) => { mover.path = points.map((p) => p.clone()); };
     const atPathEnd = (mover: { group: THREE.Group; path: THREE.Vector3[] }) => mover.path.length === 0;
 
-    const spawnCustomer = () => {
+    const spawnCustomer = (online = false) => {
       if (actors.filter((a) => a.phase !== "sale").length >= 10) return;
       sequence += 1;
+      const partySize = online ? 1 : Math.random() < 0.42 ? 1 : Math.random() < 0.55 ? 2 : Math.random() < 0.72 ? 3 : 4;
+      const wheelchair = !online && Math.random() < 0.08;
       const person = makePerson(COLORS[(sequence - 1) % COLORS.length]);
-      person.group.position.set(-6.2 + (Math.random() - 0.5) * 0.8, 0, 6.5);
+      person.group.position.set(online ? 9.4 : -6.2 + (Math.random() - 0.5) * 0.8, 0, online ? -2.3 : 6.5);
+      if (wheelchair) person.wheelchair.visible = true;
+      if (online) {
+        person.bag.visible = false;
+        setLabel(person.label, "Rider", "#14532d");
+        person.group.rotation.y = -Math.PI / 2;
+      }
       scene.add(person.group);
-      actors.push({
+      const companions: Companion[] = [];
+      for (let i = 1; i < partySize; i++) {
+        const child = partySize >= 3 && i >= 2;
+        const mate = makePerson(COLORS[(sequence + i) % COLORS.length]);
+        mate.group.position.set(person.group.position.x + i * 0.55, 0, person.group.position.z + 0.45);
+        if (child) mate.group.scale.setScalar(0.72);
+        scene.add(mate.group);
+        companions.push({ ...mate, path: [], seatIndex: i, child, bathroomTimer: 0 });
+      }
+      const actor: Actor = {
         id: sequence, ...person,
-        channel: Math.random() < 0.28 ? "caja" : "quiosco",
-        phase: "entra", path: [], timer: 0, bornAt: elapsed,
+        channel: online ? "online" : Math.random() < 0.28 ? "caja" : "quiosco",
+        partySize, companions,
+        allergy: Math.random() < 0.14,
+        accessible: wheelchair,
+        payment: online ? "online" : Math.random() < 0.32 ? "efectivo" : "tarjeta",
+        waitingSeated: false,
+        phase: online ? "recoge" : "entra", path: [], timer: 0, bornAt: elapsed,
         tasks: [], status: "pidiendo", assemblyRemaining: ASSEMBLY_SECONDS,
         waitSpot: WAIT_SPOTS[(sequence - 1) % WAIT_SPOTS.length].clone(),
-        eatAtTable: Math.random() < 0.82,
-      });
-      event = "Ha entrado un cliente";
+        eatAtTable: !online && Math.random() < 0.88,
+      };
+      actors.push(actor);
+      if (online) {
+        setPath(actor, [v(4.35, -2.3)]);
+        placeOrder(actor);
+        event = `Pedido online ${actor.order?.code}: el rider espera en recogida`;
+      } else {
+        event = partySize > 1
+          ? `Ha entrado un grupo de ${partySize}${wheelchair ? " · mesa accesible" : ""}`
+          : "Ha entrado un cliente";
+      }
     };
-    controlsRef.current.spawn = spawnCustomer;
-    // Sin clientes al cargar: los 4 empleados ya están fichados en TPV, parrilla, montaje y fritos.
+    controlsRef.current.spawn = () => spawnCustomer(false);
+    // Sin clientes al cargar: los 5 empleados ya están fichados en TPV, parrilla, montaje, fritos y sala.
 
     const resize = () => {
       const width = mount.clientWidth || 1; const height = mount.clientHeight || 1;
@@ -374,12 +586,15 @@ export default function Demo3D() {
 
     const animatePerson = (person: Person, moving: boolean, working: boolean, time: number, offset: number, seated = false) => {
       const swing = moving ? Math.sin(time * 0.9 + offset) * 0.62 : working ? Math.sin(time * 0.7 + offset) * 0.45 : Math.sin(time * 0.2 + offset) * 0.06;
-      person.leftLeg.rotation.x = seated ? -1.25 : moving ? swing : 0;
-      person.rightLeg.rotation.x = seated ? -1.25 : moving ? -swing : 0;
-      const holding = person.tray.visible || person.carry.visible;
-      person.leftArm.rotation.x = seated ? -0.75 + Math.sin(time * 0.5 + offset) * 0.25 : holding ? -1.12 : person.cup.visible ? -0.55 : -swing * 0.75;
-      person.rightArm.rotation.x = seated ? -0.95 + Math.sin(time * 0.65 + offset) * 0.35 : holding ? -1.12 : working ? -0.95 + swing : person.cup.visible ? -0.8 : swing * 0.75;
-      person.body.position.y = seated ? -0.38 : moving ? Math.abs(Math.sin(time * 0.9 + offset)) * 0.07 : Math.sin(time * 0.22 + offset) * 0.025;
+      person.leftLeg.rotation.x = seated ? -1.42 : moving ? swing : 0;
+      person.rightLeg.rotation.x = seated ? -1.42 : moving ? -swing : 0;
+      const holding = person.tray.visible || person.carry.visible || person.bag.visible;
+      person.leftArm.rotation.x = seated ? -0.82 + Math.sin(time * 0.5 + offset) * 0.28 : holding ? -1.12 : person.cup.visible ? -0.55 : -swing * 0.75;
+      person.rightArm.rotation.x = seated ? -1.02 + Math.sin(time * 0.65 + offset) * 0.38 : holding ? -1.12 : working ? -0.95 + swing : person.cup.visible ? -0.8 : swing * 0.75;
+      person.leftArm.rotation.z = seated ? 0.18 : 0;
+      person.rightArm.rotation.z = seated ? -0.18 : 0;
+      // Sentado de verdad: culo en la silla (asiento a 0,48 m), piernas dobladas y brazos a la bandeja.
+      person.body.position.y = seated ? (person.wheelchair.visible ? -0.46 : -0.54) : moving ? Math.abs(Math.sin(time * 0.9 + offset)) * 0.07 : Math.sin(time * 0.22 + offset) * 0.025;
     };
 
     // Mover siguiendo ruta, sin atravesar muebles: las rutas van por pasillos.
@@ -445,7 +660,7 @@ export default function Demo3D() {
           ctx.fillStyle = "#ffffff"; ctx.font = "900 52px system-ui"; ctx.textAlign = "left";
           ctx.fillText(actor.order!.code, 52, y + 64);
           ctx.font = "600 30px system-ui"; ctx.fillStyle = "#d1d5db";
-          const detail = actor.order!.items.map((item) => item.name.replace(" autoservicio", "")).join(" + ");
+          const detail = `${actor.channel === "online" ? "ONLINE " : ""}${actor.partySize > 1 ? `Grupo ${actor.partySize} · ` : ""}${actor.allergy ? "ALERGIA · " : ""}${actor.order!.items.map((item) => item.name.replace(" autoservicio", "")).join(" + ")}`;
           ctx.fillText(detail.slice(0, 34), 300, y + 42);
           ctx.font = "800 30px system-ui";
           let x = 300;
@@ -496,18 +711,50 @@ export default function Demo3D() {
       }
     };
 
+    const seatSpotsFor = (tableIndex: number) => {
+      const [tx, tz] = TABLES[tableIndex];
+      return [v(tx, tz + 0.95), v(tx + 0.95, tz), v(tx, tz - 0.95), v(tx - 0.95, tz)];
+    };
+    const reserveTable = (actor: Actor): boolean => {
+      if (!actor.eatAtTable || actor.tableIndex !== undefined) return actor.tableIndex !== undefined;
+      const freeTable = TABLES.findIndex((_, i) => !tableTakenBy.has(i) && !tableDirty.has(i));
+      if (freeTable < 0) return false;
+      tableTakenBy.set(freeTable, actor.id);
+      actor.tableIndex = freeTable;
+      actor.seat = seatSpotsFor(freeTable)[0];
+      if (actor.accessible) actor.seat = v(TABLES[freeTable][0], TABLES[freeTable][1] + 1.14);
+      return true;
+    };
+    const goToTableWait = (actor: Actor) => {
+      if (actor.tableIndex === undefined || !actor.seat) return false;
+      const [tx, tz] = TABLES[actor.tableIndex];
+      actor.phase = "espera"; actor.waitingSeated = true; actor.timer = 0;
+      setPath(actor, [v(actor.group.position.x, -1.85), v(5.9, -1.85), v(5.9, tz + 1.65), v(tx, tz + 1.65), actor.seat]);
+      event = `${actor.order?.code} espera sentado en mesa ${actor.tableIndex + 1} mientras cocina prepara`;
+      return true;
+    };
+
     const placeOrder = (actor: Actor) => {
-      actor.order = createRandomOrder(actor.id);
-      actor.tasks = actor.order.tasks.map((task) => ({ ...task, total: task.seconds, remaining: task.seconds, state: "cola" as TaskState }));
+      actor.order = createGroupOrder(actor.id, actor.partySize);
+      actor.tasks = actor.order.tasks.map((task) => {
+        const seconds = task.seconds + (actor.allergy && task.station === "montaje" ? 45 : 0);
+        return { ...task, label: actor.allergy && task.station === "montaje" ? `${task.label} · ALERGIA sin queso` : task.label, total: seconds, remaining: seconds, state: "cola" as TaskState };
+      });
       actor.status = "recibido";
       salesCents += actor.order.totalCents;
-      setLabel(actor.label, actor.order.code, "#ffffff", "#21160a");
-      event = `${actor.order.code} en cocina · listo en unos ${formatClock(actor.order.cookSeconds)}`;
-      if (actor.order.includesDrink) {
+      if (actor.payment === "efectivo") cashCents += actor.order.totalCents;
+      else cardCents += actor.order.totalCents;
+      if (actor.channel === "caja") consumeSupplies(supplies, { bolsas: actor.partySize > 2 ? 2 : 1 });
+      setLabel(actor.label, actor.order.code, actor.allergy ? "#7c3aed" : "#ffffff", actor.allergy ? "#ffffff" : "#21160a");
+      event = `${actor.order.code} en cocina${actor.partySize > 1 ? ` · grupo de ${actor.partySize}` : ""}${actor.allergy ? " · ALERGIA: sin queso, bandeja separada" : ""} · listo en unos ${formatClock(actor.order.cookSeconds)}`;
+      reserveTable(actor);
+      if (actor.channel === "online") {
+        actor.phase = "recoge";
+      } else if (actor.order.includesDrink) {
         actor.phase = "bebidas"; actor.timer = 0;
         const drinkIndex = actors.filter((a) => a.phase === "bebidas" && a.id < actor.id).length;
-        setPath(actor, [v(actor.group.position.x, -1.85), v(7.45, -1.85), v(7.45, -0.9 + drinkIndex * 0.9)]);
-      } else {
+        setPath(actor, [v(actor.group.position.x, -1.85), v(7.45, -1.85), v(7.45, -0.9 + Math.min(drinkIndex, 2) * 0.9)]);
+      } else if (!goToTableWait(actor)) {
         actor.phase = "espera";
         setPath(actor, [v(actor.group.position.x, -0.4), actor.waitSpot]);
       }
@@ -526,15 +773,113 @@ export default function Demo3D() {
 
       if (dt > 0) {
         spawnTimer -= dt;
-        if (spawnTimer <= 0) { spawnCustomer(); spawnTimer = 50 + Math.random() * 45; }
+        if (spawnTimer <= 0) { spawnCustomer(false); spawnTimer = 50 + Math.random() * 45; }
+        onlineTimer -= dt;
+        if (onlineTimer <= 0) { spawnCustomer(true); onlineTimer = 420 + Math.random() * 360; }
+        bathroomTimer -= dt;
+        arqueoTimer -= dt;
+        appccTimer -= dt;
+        if (appccTimer <= 0) {
+          appccTimer = 900;
+          const fridge = Math.random() < 0.16 ? 7 : 2 + Math.round(Math.random() * 2);
+          temps = `Nevera ${fridge}°C · Congelador ${-19 + Math.round(Math.random() * 2)}°C · Parrilla 180°C · Aceite ${oilQuality}%`;
+          if (fridge > 5) {
+            incident = "APPCC: nevera a 7°C, revisar puerta";
+            event = "APPCC: nevera a 7°C; se revisa la puerta y se anota la temperatura";
+            temps += " · revisar nevera";
+          } else {
+            if (incident.startsWith("APPCC")) incident = "Sin incidencias";
+            event = `Control APPCC anotado: ${temps}`;
+          }
+        }
+        spillTimer -= dt;
+        if (spillTimer <= 0 && !spill.visible) {
+          spillTimer = 1400 + Math.random() * 900;
+          spill.visible = true;
+          incident = "Derrame en sala";
+          event = "Incidencia: bebida derramada en sala, cono puesto";
+        }
+        kioskJamTimer -= dt;
+        if (kioskJamTimer <= 0) {
+          kioskJamTimer = 1800 + Math.random() * 900;
+          kioskJamUntil = elapsed + 240;
+          incident = "Un quiosco averiado";
+          event = "Incidencia: un quiosco se avería; la cola pasa al otro y a caja";
+        }
+        kioskJamSign.visible = elapsed < kioskJamUntil;
+        if (!kioskJamSign.visible && incident === "Un quiosco averiado") incident = "Sin incidencias";
+        expiryTimer -= dt;
+        if (expiryTimer <= 0) {
+          expiryTimer = 1500 + Math.random() * 700;
+          const expiring = [supplyById(supplies, "verdura"), supplyById(supplies, "carne")]
+            .find((supply) => supply.warehouse > 2);
+          if (expiring) {
+            expiring.warehouse -= 2; addKitchenWaste(bins); wasteKg += 0.4;
+            event = `Caducidad: 2 ${expiring.unit} de ${expiring.label.toLowerCase()} a merma · rotación primero lo que antes caduca`;
+          }
+        }
+        rotationTimer -= dt;
+        if (rotationTimer <= 0) {
+          const montaje = workers.find((w) => w.role === "montaje");
+          const fritos = workers.find((w) => w.role === "fritos");
+          const busy = actors.some((a) => a.tasks.some((t) => t.state !== "hecha"));
+          if (montaje && fritos && montaje.state === "libre" && fritos.state === "libre" && !busy) {
+            rotationTimer = 2400;
+            [montaje.role, fritos.role] = [fritos.role, montaje.role];
+            [montaje.name, fritos.name] = [fritos.name, montaje.name];
+            [montaje.home, fritos.home] = [fritos.home, montaje.home];
+            setLabel(montaje.label, montaje.name, "#ffffff", "#21160a");
+            setLabel(fritos.label, fritos.name, "#ffffff", "#21160a");
+            setPath(montaje, [montaje.home]); setPath(fritos, [fritos.home]);
+            event = "Rotación de personal: montaje y fritos intercambian estación";
+          } else rotationTimer = 240;
+        }
+        supplierTimer -= dt;
+        if (supplierState === "fuera" && (supplierTimer <= 0 || warehouseLow(supplies).length >= 3)) {
+          supplierState = "entra"; supplier.group.visible = true;
+          supplier.group.position.set(-9.7, 0, -1.15);
+          supplierPath = [v(-7.7, -1.15), v(-7.7, -1.85)];
+          event = "Llega el proveedor por la puerta de servicio con cajas";
+        } else if (supplierState !== "fuera") {
+          const target = supplierPath[0];
+          if (target) {
+            const direction = target.clone().sub(supplier.group.position); direction.y = 0;
+            const dist = direction.length();
+            if (dist < 0.1) supplierPath.shift();
+            else {
+              direction.normalize();
+              supplier.group.position.addScaledVector(direction, Math.min(dist, dt * 1.05));
+              supplier.group.rotation.y = Math.atan2(direction.x, direction.z);
+            }
+            animatePerson(supplier, true, false, elapsed, 4.2);
+          } else if (supplierState === "entra") {
+            supplierState = "deja"; supplierTimerState = 0; supplier.group.rotation.y = -Math.PI / 2;
+          } else if (supplierState === "deja") {
+            supplierTimerState += dt;
+            animatePerson(supplier, false, true, elapsed, 4.2);
+            if (supplierTimerState >= 55) {
+              const boxes = receiveSupplierDelivery(supplies);
+              supplier.carry.visible = false;
+              supplierState = "sale";
+              supplierPath = [v(-9.7, -1.15)];
+              supplierTimer = 2100;
+              event = `Proveedor deja ${boxes} cajas en almacén/nevera/congelador y se va`;
+            }
+          } else if (supplierState === "sale") {
+            supplier.group.visible = false; supplier.carry.visible = true; supplierState = "fuera";
+          }
+        }
 
         // Colas de quiosco y caja
         const kioskQueue = actors.filter((a) => a.channel === "quiosco" && ["entra", "cola", "pide"].includes(a.phase));
+        const kioskJam = elapsed < kioskJamUntil;
         kioskQueue.forEach((actor, index) => {
-          const spot = v(index % 2 === 0 ? -6.8 : -4.9, 2.2 + Math.floor(index / 2) * 0.95);
+          const spot = kioskJam
+            ? v(-4.9, 2.2 + index * 0.95)
+            : v(index % 2 === 0 ? -6.8 : -4.9, 2.2 + Math.floor(index / 2) * 0.95);
           const key = `q${spot.x},${spot.z}`;
           if (actor.phase !== "pide" && actor.routeKey !== key) { actor.routeKey = key; setPath(actor, [v(-6.2, 4.6), v(spot.x, 3.4), spot]); }
-          if (index < 2 && actor.group.position.distanceTo(spot) < 0.22 && actor.phase !== "pide") {
+          if (index < (kioskJam ? 1 : 2) && actor.group.position.distanceTo(spot) < 0.22 && actor.phase !== "pide") {
             actor.phase = "pide"; actor.timer = 0; actor.path = [];
           } else if (actor.phase === "entra") actor.phase = "cola";
         });
@@ -552,22 +897,45 @@ export default function Demo3D() {
         for (const actor of actors) {
           if (actor.phase !== "pide") continue;
           actor.group.rotation.y = Math.PI;
-          if (actor.channel === "caja" && cashier.state !== "caja") continue;
+          if (actor.channel === "caja" && cashier.state !== "caja" && cleaner.state !== "cubreCaja") continue;
           actor.timer += dt;
           if (actor.timer >= (actor.channel === "caja" ? 55 : 40)) placeOrder(actor);
         }
 
         // Trabajadores de cocina: coger tarea de su estación, hacerla, llevarla a montaje
         for (const worker of workers) {
-          if (worker.role === "caja") continue;
-          const station = worker.role;
+          if (worker.role === "caja" || worker.role === "sala") continue;
+          const station = worker.role as DemoStation;
           if (worker.state === "libre") {
             const nextActor = actors.find((a) => a.tasks.some((t) => t.station === station && t.state === "cola")
               && (station !== "montaje" || !a.tasks.some((t) => t.station === "parrilla" && t.state !== "hecha")));
             const assemblyActor = station === "montaje"
               ? actors.find((a) => a.status === "cocinando" && a.tasks.every((t) => t.state === "hecha"))
               : undefined;
-            if (assemblyActor) {
+            const nextTask = nextActor?.tasks.find((t) => t.station === station && t.state === "cola");
+            const missing = nextTask ? missingSupplies(supplies, taskConsumption({ ...nextTask, seconds: nextTask.total })) : [];
+            const lowHere = lowSupplies(supplies).filter((supply) => supply.place === station && supply.warehouse > 0);
+            if (elapsed >= worker.breakAt && !nextActor && !assemblyActor) {
+              worker.state = "aDescanso"; worker.timer = 0;
+              setLabel(worker.label, `${worker.name} · descanso`, "#475569");
+              setPath(worker, [v(-7.55, -5.5), v(-7.55, 2.9), v(-8.35, 3.35)]);
+              event = `${worker.name} se va de descanso; su estación queda en pausa si entra comanda`;
+            } else if (station === "fritos" && oilQuality < 35 && !assemblyActor) {
+              worker.state = "aAceite"; worker.timer = 0;
+              setPath(worker, [v(STATION_X.fritos, -5.5)]);
+              event = "Fritos: aceite gastado, toca cambiarlo antes de seguir friendo";
+            } else if (missing.length && !assemblyActor) {
+              const supply = missing[0];
+              if (supply.warehouse > 0) {
+                worker.supplyId = supply.id; worker.state = "aAlmacen"; worker.timer = 0;
+                setPath(worker, [v(-7.55, -5.5)]);
+                event = `Falta ${supply.label.toLowerCase()} en ${stationLabel(station).toLowerCase()}: va a ${supply.storage} a por una caja`;
+              } else {
+                worker.state = "esperaSuministro"; worker.timer = 0;
+                supplierTimer = Math.min(supplierTimer, 25);
+                event = `Sin ${supply.label.toLowerCase()} ni en almacén: proveedor avisado, ${stationLabel(station)} espera`;
+              }
+            } else if (assemblyActor) {
               worker.actor = assemblyActor; worker.state = "aMontaje";
               assemblyActor.status = "montando";
               setPath(worker, [v(ASSEMBLY.x, -5.5)]);
@@ -575,11 +943,17 @@ export default function Demo3D() {
             } else if (nextActor) {
               worker.actor = nextActor;
               worker.task = nextActor.tasks.find((t) => t.station === station && t.state === "cola");
+              consumeSupplies(supplies, taskConsumption({ ...worker.task!, seconds: worker.task!.total }));
               worker.task!.state = "haciendo";
               if (nextActor.status === "recibido") nextActor.status = "cocinando";
               worker.state = "aEstacion";
               setPath(worker, [v(STATION_X[station], -5.5)]);
               event = `${stationLabel(station)}: ${worker.task!.label} (${nextActor.order?.code})`;
+            } else if (lowHere.length) {
+              const supply = lowHere[0];
+              worker.supplyId = supply.id; worker.state = "aAlmacen"; worker.timer = 0;
+              setPath(worker, [v(-7.55, -5.5)]);
+              event = `${supply.label} bajo en ${stationLabel(station).toLowerCase()} (${supply.station} ${supply.unit}): repone desde ${supply.storage}`;
             } else {
               worker.idleTimer -= dt;
               if (worker.idleTimer <= 0) {
@@ -598,6 +972,11 @@ export default function Demo3D() {
             worker.task.remaining -= dt;
             if (worker.task.remaining <= 0) {
               worker.task.remaining = 0; worker.task.state = "hecha";
+              if (station === "fritos") oilQuality = Math.max(0, oilQuality - 14);
+              if (Math.random() < 0.07) {
+                addKitchenWaste(bins); wasteKg += 0.25;
+                event = `Merma en ${stationLabel(station).toLowerCase()}: producto caído a cubo orgánico · mermas ${wasteKg.toFixed(2).replace(".", ",")} kg`;
+              }
               worker.carry.visible = true;
               worker.state = "aMontajeDejar";
               setPath(worker, [v(ASSEMBLY.x - 0.55, -5.5)]);
@@ -630,6 +1009,202 @@ export default function Demo3D() {
             }
           } else if (worker.state === "reposicion" && atPathEnd(worker)) {
             worker.state = "libre";
+          } else if (worker.state === "aAlmacen" && atPathEnd(worker)) {
+            worker.group.rotation.y = -Math.PI / 2;
+            worker.timer += dt;
+            if (worker.timer > 22) {
+              worker.timer = 0; worker.carry.visible = true; worker.state = "vuelveEstacion";
+              setPath(worker, [v(STATION_X[station], -5.5)]);
+            }
+          } else if (worker.state === "vuelveEstacion" && atPathEnd(worker)) {
+            worker.timer += dt;
+            if (worker.timer > 14 && worker.supplyId) {
+              const supply = supplyById(supplies, worker.supplyId);
+              const moved = restockSupply(supply);
+              worker.timer = 0; worker.carry.visible = false; worker.supplyId = undefined; worker.state = "libre";
+              event = `${supply.label} repuesto: +${moved} ${supply.unit} en ${stationLabel(station).toLowerCase()} · quedan ${supply.warehouse} en ${supply.storage}`;
+            }
+          } else if (worker.state === "esperaSuministro") {
+            worker.timer += dt;
+            if (worker.timer > 45) { worker.timer = 0; worker.state = "libre"; }
+          } else if (worker.state === "aAceite" && atPathEnd(worker)) {
+            worker.state = "cambioAceite"; worker.timer = 0; worker.group.rotation.y = 0;
+            event = "Fritos cambiando el aceite: vacía, limpia y echa aceite nuevo";
+          } else if (worker.state === "cambioAceite") {
+            worker.timer += dt;
+            if (worker.timer >= 180) {
+              consumeSupplies(supplies, { aceite: Math.min(6, supplyById(supplies, "aceite").station) });
+              addKitchenWaste(bins); wasteKg += 1.2; oilQuality = 100;
+              worker.timer = 0; worker.state = "libre";
+              event = "Aceite de fritos cambiado · aceite usado a merma";
+            }
+          } else if (worker.state === "aDescanso" && atPathEnd(worker)) {
+            worker.state = "descanso"; worker.timer = 0; worker.group.rotation.y = Math.PI / 2;
+          } else if (worker.state === "descanso") {
+            worker.timer += dt;
+            if (worker.timer >= 300) {
+              worker.timer = 0; worker.breakAt = elapsed + 3300 + Math.random() * 900;
+              setLabel(worker.label, worker.name, "#ffffff", "#21160a");
+              worker.state = "vuelveDescanso";
+              setPath(worker, [v(-7.55, 2.9), v(-7.55, -5.5), worker.home]);
+              event = `${worker.name} vuelve del descanso`;
+            }
+          } else if (worker.state === "vuelveDescanso" && atPathEnd(worker)) {
+            worker.state = "libre";
+          }
+        }
+
+        // Sala/limpieza: mesas, cubos, baños, derrames, reposición de sala y cubrir caja
+        {
+          const dirtyTable = [...tableDirty][0];
+          const fullBin = fullestBin(bins);
+          const lowSala = lowSupplies(supplies).filter((supply) =>
+            (supply.place === "bebidas" || supply.place === "sala") && supply.warehouse > 0);
+          if (cleaner.state === "libre") {
+            if (spill.visible) {
+              cleaner.state = "aDerrame"; cleaner.job = "Derrame en sala";
+              setPath(cleaner, [v(2.6, 2.85)]);
+              event = "Sala va a limpiar el derrame y pone el cono";
+            } else if (dirtyTable !== undefined) {
+              cleaner.tableIndex = dirtyTable; cleaner.state = "aMesa"; cleaner.job = `Limpiar mesa ${dirtyTable + 1}`;
+              const [tx, tz] = TABLES[dirtyTable];
+              setPath(cleaner, [v(3.9, 4.65), v(5.9, 4.65), v(5.9, tz + 1.65), v(tx, tz + 1.45)]);
+              event = `Sala va a limpiar la mesa ${dirtyTable + 1}`;
+            } else if (fullBin.level >= 72) {
+              cleaner.binId = fullBin.id; cleaner.state = "aCubo"; cleaner.job = `Vaciar ${BIN_LABELS[fullBin.id].toLowerCase()}`;
+              const binX = fullBin.id === "organico" ? -0.85 : fullBin.id === "envases" ? 0.05 : 0.95;
+              setPath(cleaner, [v(binX, 5.05)]);
+              event = `Cubo de ${BIN_LABELS[fullBin.id].toLowerCase()} al ${fullBin.level}%: sala lo vacía`;
+            } else if (bathroomTimer <= 0) {
+              cleaner.state = "aBano"; cleaner.job = "Revisar y limpiar baños";
+              setPath(cleaner, [v(5.9, 4.65), v(8.0, 4.65), v(8.35, 4.25)]);
+              event = "Sala revisa y limpia los baños";
+            } else if (lowSala.length) {
+              const supply = lowSala[0];
+              cleaner.supplyId = supply.id; cleaner.state = "aAlmacenSala"; cleaner.job = `Reponer ${supply.label.toLowerCase()}`;
+              setPath(cleaner, [v(-3.6, 4.6), v(-3.6, -1.55), v(-7.55, -1.55)]);
+              event = `${supply.label} bajo (${supply.station} ${supply.unit}): sala repone desde almacén`;
+            } else if ((cashier.state === "descanso" || cashier.state === "aDescanso") && cajaQueue.length) {
+              cleaner.state = "aCubreCaja"; cleaner.job = "Cubrir pedidos TPV";
+              setPath(cleaner, [v(4.85, 4.65), v(4.85, -4.8), CAJA_HOME]);
+              event = "Sala cubre pedidos TPV mientras el cajero descansa";
+            } else if (elapsed >= cleaner.breakAt) {
+              cleaner.state = "aDescansoSala"; cleaner.timer = 0; cleaner.job = "Descanso";
+              setLabel(cleaner.label, "Sala · descanso", "#475569");
+              setPath(cleaner, [v(-3.6, 4.6), v(-8.35, 3.65)]);
+              event = "Sala se va de descanso; mesas y cubos esperan si no hay urgencia";
+            } else {
+              cleaner.idleTimer -= dt;
+              if (cleaner.idleTimer <= 0) {
+                cleaner.idleTimer = 70 + Math.random() * 60;
+                cleaner.idleFlip = !cleaner.idleFlip;
+                cleaner.state = "patrulla";
+                setPath(cleaner, cleaner.idleFlip ? [v(7.0, 4.65), v(7.45, 0.4)] : [v(2.9, 4.65)]);
+              }
+            }
+          } else if (cleaner.state === "patrulla" && atPathEnd(cleaner)) {
+            cleaner.state = "libre";
+          } else if (cleaner.state === "aDerrame" && atPathEnd(cleaner)) {
+            cleaner.state = "limpiaDerrame"; cleaner.timer = 0;
+          } else if (cleaner.state === "limpiaDerrame") {
+            cleaner.timer += dt;
+            if (cleaner.timer >= 120) {
+              consumeSupplies(supplies, { limpieza: Math.min(1, supplyById(supplies, "limpieza").station) });
+              spill.visible = false; incident = "Sin incidencias";
+              cleaner.timer = 0; cleaner.job = undefined; cleaner.state = "vuelveSala";
+              setPath(cleaner, [v(2.9, 4.65)]);
+              event = "Derrame limpio y suelo seco";
+            }
+          } else if (cleaner.state === "aMesa" && atPathEnd(cleaner)) {
+            cleaner.state = "limpiaMesa"; cleaner.timer = 0; cleaner.group.rotation.y = Math.PI;
+          } else if (cleaner.state === "limpiaMesa" && cleaner.tableIndex !== undefined) {
+            cleaner.timer += dt;
+            if (cleaner.timer >= 75) {
+              consumeSupplies(supplies, {
+                limpieza: Math.min(1, supplyById(supplies, "limpieza").station),
+                servilletas: Math.min(2, supplyById(supplies, "servilletas").station),
+              });
+              tableDirty.delete(cleaner.tableIndex);
+              tableDirtyProps[cleaner.tableIndex].visible = false;
+              event = `Mesa ${cleaner.tableIndex + 1} limpia y lista`;
+              cleaner.tableIndex = undefined; cleaner.timer = 0; cleaner.job = undefined; cleaner.state = "vuelveSala";
+              setPath(cleaner, [v(5.9, 4.65), v(2.9, 4.65)]);
+            }
+          } else if (cleaner.state === "aCubo" && atPathEnd(cleaner)) {
+            cleaner.state = "sacaBolsa"; cleaner.timer = 0; cleaner.group.rotation.y = 0;
+          } else if (cleaner.state === "sacaBolsa") {
+            cleaner.timer += dt;
+            if (cleaner.timer >= 35) {
+              cleaner.timer = 0; cleaner.bag.visible = true; cleaner.state = "aContenedor";
+              setPath(cleaner, [v(-3.6, 5.05), v(-7.35, 5.05), v(-7.55, 5.65)]);
+            }
+          } else if (cleaner.state === "aContenedor" && atPathEnd(cleaner)) {
+            cleaner.state = "tiraBolsa"; cleaner.timer = 0; cleaner.group.rotation.y = -Math.PI / 2;
+          } else if (cleaner.state === "tiraBolsa" && cleaner.binId) {
+            cleaner.timer += dt;
+            if (cleaner.timer >= 28) {
+              emptyBin(bins, cleaner.binId);
+              event = `Cubo de ${BIN_LABELS[cleaner.binId].toLowerCase()} vacío y con bolsa nueva`;
+              cleaner.binId = undefined; cleaner.bag.visible = false; cleaner.timer = 0; cleaner.job = undefined;
+              cleaner.state = "vuelveSala";
+              setPath(cleaner, [v(-3.6, 5.05), v(2.9, 4.65)]);
+            }
+          } else if (cleaner.state === "aBano" && atPathEnd(cleaner)) {
+            cleaner.state = "limpiaBano"; cleaner.timer = 0; cleaner.group.rotation.y = 0;
+          } else if (cleaner.state === "limpiaBano") {
+            cleaner.timer += dt;
+            if (cleaner.timer >= 150) {
+              consumeSupplies(supplies, {
+                limpieza: Math.min(2, supplyById(supplies, "limpieza").station),
+                servilletas: Math.min(4, supplyById(supplies, "servilletas").station),
+              });
+              bathroomTimer = 1500;
+              cleaner.timer = 0; cleaner.job = undefined; cleaner.state = "vuelveSala";
+              setPath(cleaner, [v(5.9, 4.65), v(2.9, 4.65)]);
+              event = "Baños limpios, con papel y jabón";
+            }
+          } else if (cleaner.state === "aAlmacenSala" && atPathEnd(cleaner)) {
+            cleaner.state = "cogeCajaSala"; cleaner.timer = 0; cleaner.group.rotation.y = -Math.PI / 2;
+          } else if (cleaner.state === "cogeCajaSala") {
+            cleaner.timer += dt;
+            if (cleaner.timer >= 22) {
+              cleaner.timer = 0; cleaner.carry.visible = true; cleaner.state = "reponeSala";
+              const supply = cleaner.supplyId ? supplyById(supplies, cleaner.supplyId) : undefined;
+              const target = supply?.place === "bebidas" ? v(7.45, -0.15) : v(7.0, 1.35);
+              setPath(cleaner, [v(-3.6, -1.55), v(-3.6, 4.6), v(5.9, 4.6), target]);
+            }
+          } else if (cleaner.state === "reponeSala" && atPathEnd(cleaner)) {
+            cleaner.timer += dt;
+            if (cleaner.timer >= 16 && cleaner.supplyId) {
+              const supply = supplyById(supplies, cleaner.supplyId);
+              const moved = restockSupply(supply);
+              event = `${supply.label} repuesto en sala/bebidas: +${moved} ${supply.unit}`;
+              cleaner.supplyId = undefined; cleaner.carry.visible = false; cleaner.timer = 0; cleaner.job = undefined;
+              cleaner.state = "vuelveSala";
+              setPath(cleaner, [v(2.9, 4.65)]);
+            }
+          } else if (cleaner.state === "aCubreCaja" && atPathEnd(cleaner)) {
+            cleaner.state = "cubreCaja"; cleaner.group.rotation.y = 0;
+          } else if (cleaner.state === "cubreCaja") {
+            cleaner.group.rotation.y = 0;
+            if (cashier.state === "caja") {
+              cleaner.job = undefined; cleaner.state = "vuelveSala";
+              setPath(cleaner, [v(4.85, -4.8), v(4.85, 4.65), v(2.9, 4.65)]);
+              event = "Pedidos TPV vuelve a caja; sala sigue con mesas y limpieza";
+            }
+          } else if (cleaner.state === "aDescansoSala" && atPathEnd(cleaner)) {
+            cleaner.state = "descansoSala"; cleaner.timer = 0;
+          } else if (cleaner.state === "descansoSala") {
+            cleaner.timer += dt;
+            if (cleaner.timer >= 300 || spill.visible || tableDirty.size > 1) {
+              cleaner.timer = 0; cleaner.breakAt = elapsed + 3300;
+              setLabel(cleaner.label, cleaner.name, "#ffffff", "#21160a");
+              cleaner.job = undefined; cleaner.state = "vuelveSala";
+              setPath(cleaner, [v(2.9, 4.65)]);
+              event = "Sala vuelve del descanso";
+            }
+          } else if (cleaner.state === "vuelveSala" && atPathEnd(cleaner)) {
+            cleaner.state = "libre";
           }
         }
 
@@ -639,7 +1214,15 @@ export default function Demo3D() {
           const servingCaja = cajaQueue.some((a) => a.phase === "pide");
           if (cashier.state === "caja") {
             cashier.group.rotation.y = 0;
-            if (readyActor && !servingCaja) {
+            if (elapsed >= cashier.breakAt && !readyActor && !servingCaja && !cajaQueue.length) {
+              cashier.state = "aDescansoCaja"; cashier.timer = 0;
+              setLabel(cashier.label, "Pedidos TPV · descanso", "#475569");
+              setPath(cashier, [v(4.85, -4.8), v(4.85, 4.65), v(-3.6, 4.6), v(-8.05, 3.65)]);
+              event = "Pedidos TPV se va de descanso; sala cubre la caja si viene alguien";
+            } else if (arqueoTimer <= 0 && !readyActor && !servingCaja && !cajaQueue.length) {
+              cashier.state = "arqueo"; cashier.timer = 0;
+              event = `Arqueo de caja: efectivo ${formatEuro(cashCents)} · tarjeta/online ${formatEuro(cardCents)}`;
+            } else if (readyActor && !servingCaja) {
               cashier.actor = readyActor; cashier.state = "aPase";
               setPath(cashier, [v(4.85, -4.8), v(4.85, -5.05), v(3.35, -5.05)]);
               event = `Pedidos TPV va a por la bandeja ${readyActor.order?.code}`;
@@ -655,33 +1238,43 @@ export default function Demo3D() {
           } else if (cashier.state === "entregando" && cashier.actor) {
             const customer = cashier.actor;
             cashier.group.rotation.y = -Math.PI / 2;
-            if (customer.phase === "recoge" && customer.group.position.distanceTo(v(2.8, -2.3)) < 1.15) {
+            const deliverySpot = customer.channel === "online" ? v(4.35, -2.3) : v(2.8, -2.3);
+            if (customer.phase === "recoge" && customer.group.position.distanceTo(deliverySpot) < 1.15) {
               cashier.timer += dt;
               if (cashier.timer > 8) {
                 cashier.tray.visible = false;
-                customer.tray.visible = true; customer.cup.visible = false;
+                customer.cup.visible = false;
                 customer.label.visible = false;
                 customer.status = "entregado"; customer.deliveredAt = elapsed;
                 served += 1; waitTotal += elapsed - customer.bornAt;
-                event = `${customer.order?.code} entregado en pedidos TPV`;
-                // Comer en restaurante si hay mesa; si no, espera o se lo lleva
-                const freeTable = TABLES.findIndex((_, i) => !tableTakenBy.has(i));
-                const waitingForTable = actors.filter((a) => a.phase === "espera" && a.status === "entregado").length;
-                if (customer.eatAtTable && freeTable >= 0) {
-                  tableTakenBy.set(freeTable, customer.id);
-                  const [tx, tz] = TABLES[freeTable];
-                  customer.seat = v(tx, tz + 0.95);
+                if (customer.channel === "online") {
+                  customer.bag.visible = true; customer.tray.visible = false;
+                  customer.phase = "sale";
+                  setPath(customer, [v(9.7, -2.3)]);
+                  event = `${customer.order?.code} entregado al rider en recogida online`;
+                } else if (customer.tableIndex !== undefined && customer.seat) {
+                  customer.tray.visible = true;
+                  const [tx, tz] = TABLES[customer.tableIndex];
+                  customer.phase = "come"; customer.timer = 0; customer.waitingSeated = false;
+                  setPath(customer, [v(4.85, -1.85), v(5.9, -1.85), v(5.9, tz + 1.65), v(tx, tz + 1.65), customer.seat]);
+                  event = `${customer.order?.code} vuelve a su mesa ${customer.tableIndex + 1} con la bandeja${customer.partySize > 1 ? ` para ${customer.partySize}` : ""}`;
+                } else if (customer.eatAtTable && reserveTable(customer) && customer.seat && customer.tableIndex !== undefined) {
+                  customer.tray.visible = true;
+                  const [tx, tz] = TABLES[customer.tableIndex];
                   customer.phase = "come"; customer.timer = 0;
-                  setPath(customer, [v(4.85, -1.85), v(5.9, -1.85), v(5.9, tz + 1.55), v(tx, tz + 1.55), customer.seat]);
-                  event = `${customer.order?.code} se sienta a comer · mesas libres ${TABLES.length - tableTakenBy.size}`;
-                } else if (customer.eatAtTable && waitingForTable < 2) {
+                  setPath(customer, [v(4.85, -1.85), v(5.9, -1.85), v(5.9, tz + 1.65), v(tx, tz + 1.65), customer.seat]);
+                  event = `${customer.order?.code} se sienta a comer en mesa ${customer.tableIndex + 1}`;
+                } else if (customer.eatAtTable && actors.filter((a) => a.phase === "espera" && a.status === "entregado").length < 2) {
+                  customer.tray.visible = true;
                   customer.phase = "espera"; customer.timer = 0;
                   setPath(customer, [v(3.6, -1.2), customer.waitSpot]);
-                  event = `Mesas llenas: ${customer.order?.code} espera mesa con la bandeja`;
+                  event = `Mesas llenas o sucias: ${customer.order?.code} espera mesa limpia con la bandeja`;
                 } else {
+                  customer.bag.visible = true; customer.tray.visible = false;
+                  consumeSupplies(supplies, { bolsas: Math.min(customer.partySize > 2 ? 2 : 1, supplyById(supplies, "bolsas").station) });
                   customer.phase = "sale";
                   setPath(customer, [v(0, -1.85), v(-3.6, -1.85), v(-3.6, 4.6), v(-6.2, 4.6), v(-6.2, 6.7)]);
-                  event = `${customer.order?.code} se lo lleva para fuera`;
+                  event = `${customer.order?.code} se lo lleva en bolsa para fuera`;
                 }
                 cashier.actor = undefined; cashier.state = "vuelveCaja";
                 setPath(cashier, [v(4.85, -2.3), v(4.85, -4.8), CAJA_HOME]);
@@ -690,6 +1283,24 @@ export default function Demo3D() {
           } else if (cashier.state === "vuelveCaja" && atPathEnd(cashier)) {
             cashier.state = "caja";
             event = "Pedidos TPV: de vuelta en caja";
+          } else if (cashier.state === "arqueo") {
+            cashier.group.rotation.y = 0;
+            cashier.timer += dt;
+            if (cashier.timer >= 90) {
+              cashier.timer = 0; arqueoTimer = 1500; cashier.state = "caja";
+              event = "Caja cuadrada al céntimo";
+            }
+          } else if (cashier.state === "aDescansoCaja" && atPathEnd(cashier)) {
+            cashier.state = "descansoCaja"; cashier.timer = 0;
+          } else if (cashier.state === "descansoCaja") {
+            cashier.timer += dt;
+            if (cashier.timer >= 300) {
+              cashier.timer = 0; cashier.breakAt = elapsed + 3300;
+              setLabel(cashier.label, cashier.name, "#ffffff", "#21160a");
+              cashier.state = "vuelveCaja";
+              setPath(cashier, [v(-3.6, 4.6), v(4.85, 4.65), v(4.85, -4.8), CAJA_HOME]);
+              event = "Pedidos TPV vuelve del descanso";
+            }
           }
         }
 
@@ -703,65 +1314,88 @@ export default function Demo3D() {
               actor.path = [];
               actor.group.rotation.y = Math.PI / 2;
               actor.cup.visible = true;
-              actor.timer += dt;
-              if (actor.timer >= DRINK_FILL_SECONDS) {
+              const drinkNeed = { vasos: actor.partySize, bebida: actor.partySize, hielo: actor.partySize, salsas: actor.partySize, servilletas: actor.partySize * 2 };
+              if (missingSupplies(supplies, drinkNeed).length) {
+                event = `Falta ${missingSupplies(supplies, drinkNeed)[0].label.toLowerCase()} en bebidas: sala repone`;
+              } else {
+                if (actor.timer === 0) consumeSupplies(supplies, drinkNeed);
+                actor.timer += dt;
+              }
+              if (actor.timer >= DRINK_FILL_SECONDS * Math.min(actor.partySize, 3)) {
                 actor.timer = 0;
                 if (actor.status === "listo") {
                   actor.phase = "recoge";
                   const index = actors.filter((a) => a.phase === "recoge").length;
                   setPath(actor, [v(7.45, -1.85), v(PICKUP_SPOTS[Math.min(index, 2)].x, -1.85), PICKUP_SPOTS[Math.min(index, 2)]]);
-                } else {
+                } else if (!goToTableWait(actor)) {
                   actor.phase = "espera";
                   setPath(actor, [v(7.45, -1.85), v(actor.waitSpot.x, -1.2), actor.waitSpot]);
+                  event = `${actor.order?.code} se ha puesto la bebida y espera de pie`;
                 }
-                event = `${actor.order?.code} se ha puesto la bebida`;
               }
             }
           } else if (actor.phase === "espera" && actor.status === "listo") {
-            actor.phase = "recoge";
+            actor.phase = "recoge"; actor.waitingSeated = false;
             const index = actors.filter((a) => a.phase === "recoge" && a.id !== actor.id).length;
             const spot = PICKUP_SPOTS[Math.min(index, 2)];
             setPath(actor, [v(actor.group.position.x, -1.85), v(spot.x, -1.85), spot]);
           } else if (actor.phase === "espera" && actor.status === "entregado") {
             // Esperando mesa con la bandeja
-            const freeTable = TABLES.findIndex((_, i) => !tableTakenBy.has(i));
             actor.timer += dt;
-            if (freeTable >= 0) {
-              tableTakenBy.set(freeTable, actor.id);
-              const [tx, tz] = TABLES[freeTable];
-              actor.seat = v(tx, tz + 0.95);
+            if (reserveTable(actor) && actor.tableIndex !== undefined && actor.seat) {
+              const [tx, tz] = TABLES[actor.tableIndex];
               actor.phase = "come"; actor.timer = 0;
-              setPath(actor, [v(3.9, -0.6), v(5.9, -0.6), v(5.9, tz + 1.55), v(tx, tz + 1.55), actor.seat]);
-              event = `${actor.order?.code} ya tiene mesa y se sienta`;
+              setPath(actor, [v(3.9, -0.6), v(5.9, -0.6), v(5.9, tz + 1.65), v(tx, tz + 1.65), actor.seat]);
+              event = `${actor.order?.code} ya tiene mesa limpia y se sienta`;
             } else if (actor.timer > 240) {
-              actor.phase = "sale";
+              actor.phase = "sale"; actor.tray.visible = false; actor.bag.visible = true;
               setPath(actor, [v(-6.2, 4.6), v(-6.2, 6.7)]);
               event = `${actor.order?.code} se cansa de esperar mesa y se lo lleva`;
             }
+          } else if (actor.phase === "espera" && actor.waitingSeated && actor.tableIndex !== undefined && actor.seat) {
+            if (actor.group.position.distanceTo(actor.seat) < 0.18 && atPathEnd(actor)) {
+              seated = true;
+              actor.group.rotation.y = Math.PI;
+              actor.cup.visible = actor.order?.includesDrink ?? false;
+            }
           } else if (actor.phase === "come") {
-            if (actor.seat && actor.group.position.distanceTo(actor.seat) < 0.16 && atPathEnd(actor)) {
+            if (actor.seat && actor.group.position.distanceTo(actor.seat) < 0.18 && atPathEnd(actor)) {
               seated = true;
               actor.group.rotation.y = Math.PI;
               actor.tray.visible = false;
-              const tableIndex = [...tableTakenBy.entries()].find(([, id]) => id === actor.id)?.[0];
-              if (tableIndex !== undefined) tableTrays[tableIndex].visible = true;
+              const tableIndex = actor.tableIndex;
+              if (tableIndex !== undefined) {
+                tableFood[tableIndex].tray.visible = true;
+                const progress = Math.min(1, actor.timer / 480);
+                const foodScale = Math.max(0.18, 1 - progress * 0.82);
+                tableFood[tableIndex].food.scale.set(foodScale, Math.max(0.35, foodScale), foodScale);
+                tableFood[tableIndex].tray.scale.setScalar(1 + (actor.partySize - 1) * 0.16);
+              }
               actor.timer += dt;
               if (actor.timer >= 480) {
                 actor.timer = 0;
                 actor.phase = "sale";
                 actor.tray.visible = true;
-                if (tableIndex !== undefined) { tableTrays[tableIndex].visible = false; tableTakenBy.delete(tableIndex); }
-                setPath(actor, [v(actor.group.position.x, 5.2), v(0.2, 5.2), v(0.2, 5.35)]);
-                event = `${actor.order?.code} termina de comer y recoge su bandeja`;
+                if (tableIndex !== undefined) {
+                  tableFood[tableIndex].tray.visible = false;
+                  tableTakenBy.delete(tableIndex);
+                  tableDirty.add(tableIndex);
+                  tableDirtyProps[tableIndex].visible = true;
+                  actor.tableIndex = undefined;
+                }
+                setPath(actor, [v(actor.group.position.x, 4.85), v(0.05, 4.85), v(0.05, 5.08)]);
+                event = `${actor.order?.code} termina de comer, recoge la bandeja y va a los cubos`;
               }
             }
-          } else if (actor.phase === "sale" && actor.tray.visible && actor.group.position.distanceTo(v(0.2, 5.35)) < 0.25 && atPathEnd(actor)) {
+          } else if (actor.phase === "sale" && actor.tray.visible && actor.group.position.distanceTo(v(0.05, 5.08)) < 0.28 && atPathEnd(actor)) {
             actor.timer += dt;
             actor.group.rotation.y = 0;
-            if (actor.timer > 7) {
+            if (actor.timer > 18) {
               actor.timer = 0; actor.tray.visible = false;
-              setPath(actor, [v(-6.2, 5.2), v(-6.2, 6.7)]);
-              event = "Bandeja en su sitio y cliente sale";
+              addTrayWaste(bins, actor.order?.includesDrink ?? false);
+              trayCount = Math.min(8, trayCount + 1);
+              setPath(actor, [v(-6.2, 5.05), v(-6.2, 6.7)]);
+              event = `Restos separados: orgánico ${bins.organico}% · envases ${bins.envases}% · papel ${bins.papel}% · bandeja en su mueble`;
             }
           }
           if (actor.phase !== "pide" && !seated) {
@@ -769,19 +1403,77 @@ export default function Demo3D() {
           }
           animatePerson(actor, moving, actor.phase === "pide" || actor.phase === "bebidas", elapsed, actor.id * 1.7, seated);
         }
+        // Acompañantes: siguen al grupo, esperan sentados y comen juntos
+        for (const actor of actors) {
+          actor.companions.forEach((mate, mateIndex) => {
+            let mateSeated = false;
+            const atTable = actor.tableIndex !== undefined && ["espera", "recoge", "come"].includes(actor.phase);
+            if (mate.bathroomTimer > 0) {
+              mate.bathroomTimer -= dt;
+              if (mate.bathroomTimer <= 0 && actor.tableIndex !== undefined) {
+                const seat = seatSpotsFor(actor.tableIndex)[mate.seatIndex];
+                setPath(mate, [v(5.9, 4.65), v(5.9, TABLES[actor.tableIndex][1] + 1.65), seat]);
+              }
+            } else if (atTable && actor.tableIndex !== undefined) {
+              const seat = seatSpotsFor(actor.tableIndex)[mate.seatIndex];
+              if (mate.group.position.distanceTo(seat) > 0.2 && mate.path.length === 0) {
+                const [tx, tz] = TABLES[actor.tableIndex];
+                setPath(mate, [v(5.9, tz + 1.65), v(tx + (mate.seatIndex === 1 ? 1.55 : mate.seatIndex === 3 ? -1.55 : 0), tz + (mate.seatIndex === 2 ? -1.55 : 1.65)), seat]);
+              }
+              if (mate.group.position.distanceTo(seat) < 0.2 && mate.path.length === 0) {
+                mateSeated = true;
+                mate.group.rotation.y = [Math.PI, -Math.PI / 2, 0, Math.PI / 2][mate.seatIndex];
+                mate.cup.visible = actor.phase === "come";
+                if (actor.waitingSeated && Math.random() < dt / 900) {
+                  mate.bathroomTimer = 150;
+                  setPath(mate, [v(5.9, 4.65), v(8.35, 4.25)]);
+                  event = `Un acompañante de ${actor.order?.code} va al baño mientras espera`;
+                }
+              }
+            } else if (actor.phase !== "sale" || mate.group.position.z < 6.45) {
+              const behind = actor.group.position.clone();
+              behind.x += Math.sin(actor.group.rotation.y + Math.PI) * (0.75 + mateIndex * 0.55);
+              behind.z += Math.cos(actor.group.rotation.y + Math.PI) * (0.75 + mateIndex * 0.55);
+              behind.x += (mateIndex % 2 ? 0.42 : -0.42);
+              if (mate.group.position.distanceTo(behind) > 0.55 && mate.path.length === 0) setPath(mate, [behind]);
+              mate.cup.visible = false;
+            }
+            const mateMoving = mateSeated ? false : followPath(mate, dt, mate.child ? 1.05 : 1.3);
+            animatePerson(mate, mateMoving, false, elapsed, actor.id * 2.3 + mateIndex, mateSeated);
+          });
+        }
         for (const worker of workers) {
-          const moving = followPath(worker, dt, worker.tray.visible || worker.carry.visible ? 1.12 : 1.28);
-          const working = ["trabajando", "montando", "caja", "entregando"].includes(worker.state);
+          const moving = followPath(worker, dt, worker.tray.visible || worker.carry.visible || worker.bag.visible ? 1.12 : 1.28);
+          const working = ["trabajando", "montando", "caja", "entregando", "limpiaMesa", "limpiaBano", "limpiaDerrame", "cambioAceite", "arqueo", "cubreCaja"].includes(worker.state);
           animatePerson(worker, moving, working && !moving, elapsed, worker.home.x * 2.1);
         }
         for (let i = actors.length - 1; i >= 0; i--) {
           const actor = actors[i];
-          if (actor.phase === "sale" && !actor.tray.visible && actor.group.position.z > 6.45) {
-            scene.remove(actor.group); actors.splice(i, 1);
+          if (actor.phase === "sale" && !actor.tray.visible && (actor.group.position.z > 6.45 || actor.group.position.x > 9.55)) {
+            scene.remove(actor.group);
+            actor.companions.forEach((mate) => scene.remove(mate.group));
+            actors.splice(i, 1);
           }
         }
         const ready = actors.filter((a) => a.status === "listo");
         passTrays.forEach((tray, i) => { tray.visible = i < ready.length && !cashier.tray.visible; });
+
+        // Niveles visibles: cubos, bandejas, cajas de almacén y cajones de estación
+        (Object.keys(binLevels) as DemoBinId[]).forEach((id) => {
+          const level = Math.max(0.04, bins[id] / 100);
+          binLevels[id].scale.y = level;
+          binLevels[id].position.y = 0.12 + level * 0.45;
+        });
+        trayStack.forEach((tray, i) => { tray.visible = i < trayCount; });
+        const warehouseTotal = supplies.reduce((sum, supply) => sum + supply.warehouse, 0);
+        warehouseBoxes.forEach((crate, i) => { crate.visible = i < Math.max(1, Math.min(10, Math.round(warehouseTotal / 55))); });
+        stationCrates.forEach(({ station, crate }) => {
+          const stationTotal = supplies.filter((supply) => supply.place === station).reduce((sum, supply) => sum + supply.station, 0);
+          crate.scale.y = Math.max(0.25, Math.min(1.25, stationTotal / 28));
+        });
+        drinkCrates.forEach((crate, i) => {
+          crate.visible = supplyById(supplies, "vasos").station + supplyById(supplies, "bebida").station > i * 14;
+        });
 
         monitorTimer -= rawDt;
         if (monitorTimer <= 0) { monitorTimer = 0.5; drawMonitors(); }
@@ -795,8 +1487,13 @@ export default function Demo3D() {
             averageSeconds: served ? waitTotal / served : 0,
             event,
             readyCodes: ready.map((a) => a.order!.code),
-            tablesFree: TABLES.length - tableTakenBy.size, tablesTotal: TABLES.length,
-            cashier: cashier.state === "caja" ? "En pedidos TPV" : cashier.state === "entregando" ? "Entregando pedido" : "Va / vuelve de recogida",
+            tablesFree: TABLES.length - tableTakenBy.size - tableDirty.size, tablesTotal: TABLES.length,
+            supplies: supplies.map((supply) => ({ id: supply.id, label: supply.label, station: supply.station, warehouse: supply.warehouse, low: supply.station <= supply.lowAt }))
+              .sort((a, b) => Number(b.low) - Number(a.low)),
+            bins: { ...bins }, tablesDirty: tableDirty.size, wasteKg,
+            cleaner: cleaner.job ?? (cleaner.state === "libre" ? "En sala" : cleaner.state),
+            temps, oilQuality, cashCents, cardCents, incident,
+            cashier: cashier.state === "caja" ? "En pedidos TPV" : cashier.state === "entregando" ? "Entregando pedido" : cashier.state === "arqueo" ? "Haciendo arqueo" : cashier.state.includes("descanso") || cashier.state.includes("Descanso") ? "De descanso" : "Va / vuelve de recogida",
             stations: (["parrilla", "montaje", "fritos"] as DemoStation[]).map((station) => {
               const worker = workers.find((w) => w.role === station)!;
               return {
@@ -890,9 +1587,33 @@ export default function Demo3D() {
               {stationLabel(station.station)}: {station.working}{station.queued ? ` · ${station.queued} en cola` : ""}
             </span>
           ))}
-          <span>Equipo fichado 4/4</span>
+          <span>Equipo fichado 5/5</span>
           <span>Pedidos TPV: {panel.cashier}</span>
-          <span>Mesas: {panel.tablesTotal - panel.tablesFree} ocupadas · {panel.tablesFree} libres</span>
+          <span>Sala/limpieza: {panel.cleaner}</span>
+          <span>Mesas: {panel.tablesTotal - panel.tablesFree - panel.tablesDirty} ocupadas · {panel.tablesFree} libres · {panel.tablesDirty} sucias</span>
+          <span>{panel.temps}</span>
+          <span>Aceite fritos: {panel.oilQuality}%</span>
+          <span>Caja efectivo {formatEuro(panel.cashCents)} · tarjeta/online {formatEuro(panel.cardCents)}</span>
+          <span>Mermas {panel.wasteKg.toFixed(2).replace(".", ",")} kg</span>
+          <span>{panel.incident}</span>
+        </div>
+        <div className="demo3d-supplies" aria-label="Stock e ingredientes">
+          <strong>Ingredientes y suministros</strong>
+          <div>
+            {panel.supplies.map((supply) => (
+              <span key={supply.id} className={supply.low ? "low" : ""}>
+                {supply.label}: {supply.station} en puesto · {supply.warehouse} almacén{supply.low ? " · REPONER" : ""}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="demo3d-bins" aria-label="Cubos de basura">
+          {(Object.keys(panel.bins) as DemoBinId[]).map((id) => (
+            <div key={id}>
+              <span>{BIN_LABELS[id]} {panel.bins[id]}%</span>
+              <i><b className={id} style={{ width: `${panel.bins[id]}%` }} /></i>
+            </div>
+          ))}
         </div>
         <div className="demo3d-orders">
           {panel.orders.length === 0 && <p>Esperando el primer pedido…</p>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRandomOrder, formatClock, formatEuro, orderStatusLabel } from "./demo3d";
+import { createGroupOrder, createRandomOrder, formatClock, formatEuro, orderStatusLabel } from "./demo3d";
 
 describe("demo 3D", () => {
   it("crea pedidos con tareas por estación y tiempos reales", () => {
@@ -30,5 +30,74 @@ describe("demo 3D", () => {
     expect(formatEuro(1195)).toBe("11,95 €");
     expect(formatClock(245)).toBe("4:05");
     expect(orderStatusLabel("montando")).toBe("Montando bandeja");
+  });
+});
+
+import {
+  addKitchenWaste, addTrayWaste, consumeSupplies, createDemoBins, createDemoSupplies,
+  emptyBin, fullestBin, lowSupplies, missingSupplies, receiveSupplierDelivery,
+  restockSupply, supplyById, taskConsumption,
+} from "./demo3d";
+
+describe("demo 3D suministros y basura", () => {
+  it("cada tarea descuenta sus ingredientes al empezar", () => {
+    expect(taskConsumption({ station: "parrilla", label: "Carne a la parrilla", seconds: 210 })).toEqual({ carne: 1 });
+    expect(taskConsumption({ station: "montaje", label: "Montar hamburguesa", seconds: 60 }))
+      .toEqual({ pan: 1, queso: 1, verdura: 1 });
+    expect(taskConsumption({ station: "fritos", label: "Patatas del menú + Patatas", seconds: 360 }))
+      .toEqual({ patatas: 2, aceite: 1 });
+    expect(taskConsumption({ station: "fritos", label: "Croquetas", seconds: 240 }))
+      .toEqual({ croquetas: 1, aceite: 1 });
+    expect(taskConsumption({ station: "montaje", label: "Ensalada", seconds: 105 })).toEqual({ verdura: 1 });
+    expect(taskConsumption({ station: "montaje", label: "Montar hamburguesa · ALERGIA sin queso", seconds: 105 }))
+      .toEqual({ pan: 1, verdura: 1 });
+  });
+
+  it("si falta ingrediente no descuenta nada y avisa cuál falta", () => {
+    const supplies = createDemoSupplies();
+    supplyById(supplies, "carne").station = 0;
+    expect(missingSupplies(supplies, { carne: 1 }).map((s) => s.id)).toEqual(["carne"]);
+    expect(consumeSupplies(supplies, { carne: 1 })).toBe(false);
+    expect(supplyById(supplies, "carne").station).toBe(0);
+    expect(consumeSupplies(supplies, { pan: 2 })).toBe(true);
+    expect(supplyById(supplies, "pan").station).toBe(12);
+  });
+
+  it("reponer mueve una caja del almacén al puesto y el proveedor repone almacén", () => {
+    const supplies = createDemoSupplies();
+    const carne = supplyById(supplies, "carne");
+    carne.station = 4;
+    expect(lowSupplies(supplies).map((s) => s.id)).toContain("carne");
+    expect(restockSupply(carne)).toBe(12);
+    expect(carne.station).toBe(16);
+    expect(carne.warehouse).toBe(24);
+    carne.warehouse = 3;
+    const boxes = receiveSupplierDelivery(supplies);
+    expect(boxes).toBeGreaterThan(0);
+    expect(carne.warehouse).toBe(39);
+    expect(carne.station).toBe(16);
+  });
+
+  it("la basura sube con bandejas y mermas, y se vacía por cubo", () => {
+    const bins = createDemoBins();
+    addTrayWaste(bins, true);
+    addKitchenWaste(bins);
+    expect(bins).toEqual({ organico: 27, envases: 17, papel: 14 });
+    expect(fullestBin(bins)).toEqual({ id: "organico", level: 27 });
+    emptyBin(bins, "organico");
+    expect(bins.organico).toBe(0);
+    for (let i = 0; i < 30; i++) addTrayWaste(bins, true);
+    expect(Math.max(bins.organico, bins.envases, bins.papel)).toBe(100);
+  });
+});
+
+describe("demo 3D grupos", () => {
+  it("un pedido de grupo lleva un principal por persona y consume por persona", () => {
+    const order = createGroupOrder(11, 4, () => 0.1);
+    expect(order.items.filter((item) => item.id.startsWith("menu-"))).toHaveLength(4);
+    expect(order.includesDrink).toBe(true);
+    expect(taskConsumption(order.tasks.find((task) => task.station === "parrilla")!)).toEqual({ carne: 4 });
+    expect(taskConsumption(order.tasks.find((task) => task.station === "montaje")!))
+      .toEqual({ pan: 4, queso: 4, verdura: 4 });
   });
 });
