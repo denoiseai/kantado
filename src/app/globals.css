@@ -61,3 +61,19 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
 .demo3d-lanes span.full{background:#dc2626;color:white}.demo3d-lanes span.empty{opacity:.65}
 .demo3d-boxes{display:grid;gap:4px;margin-top:7px}
 .demo3d-boxes span{font-size:11px;font-weight:700;background:#fff7e6;border:1px dashed #d6a35c;border-radius:8px;padding:4px 7px}
+
+.demo3d-bottleneck{background:#fee2e2;color:#7f1d1d;border-radius:13px;padding:9px 11px;font-weight:800;margin:0 0 11px}
+.demo3d-controls.demand,.demo3d-controls.log{margin:0 0 11px;align-items:center}
+.demo3d-controls.log span{font-size:12px;font-weight:900}
+.demo3d-controls.log button{background:white;border:1px solid #ead9bd}
+@media(max-width:700px){
+ .demo3d-panel{max-height:46dvh}
+ .demo3d-panel.closed{max-height:178px;overflow:hidden}
+ .demo3d-panel.closed .demo3d-stations,.demo3d-panel.closed .demo3d-supplies,.demo3d-panel.closed .demo3d-lanes,.demo3d-panel.closed .demo3d-bins,.demo3d-panel.closed .demo3d-orders{display:none}
+ .demo3d-header div span{display:none}
+}
+
+.demo3d-kitchen-detail{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:13px;padding:9px 11px;font-weight:800;margin:0 0 11px}
+.demo3d-staff{display:grid;gap:4px;background:white;border:1px solid #ead9bd;border-radius:13px;padding:10px 11px;margin:0 0 11px;font-size:12px}
+.demo3d-staff span{color:#5b4a35}
+@media(max-width:700px){.demo3d-panel.closed .demo3d-staff{display:none}}

@@ -1,5 +1,5 @@
 import { MongoClient, type Db } from "mongodb";
-import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedUsers, staffView, salesSummaryInState, proposeMenuChangeInState, confirmMenuChangeInState, rejectMenuChangeInState, recordAuditInState, type CreateOrderInput, type MenuChangeProposal, type Order, type State, type Store, type User } from "./domain";
+import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedSimulationIngredients, seedSimulationMenu, seedSimulationRecipes, seedUsers, staffView, salesSummaryInState, proposeMenuChangeInState, confirmMenuChangeInState, rejectMenuChangeInState, recordAuditInState, resetSimulationInState, simulationViewInState, type CreateOrderInput, type MenuChangeProposal, type Order, type State, type Store, type User } from "./domain";
 import { applyStatePlan, planStateSave, StateConflictError, STATE_COLLECTIONS, versionKey, type CollectionName } from "./mongo-state";
 
 let clientPromise: Promise<MongoClient> | undefined;
@@ -42,7 +42,13 @@ async function initialize(database: Db) {
   }
   await database.collection("users").createIndex({ email: 1 }, { sparse: true });
   // Semilla idempotente: crea lo que falte sin pisar stock ni pedidos existentes.
-  const seed: Record<string, { id: string; tenantId: string }[]> = { users: seedUsers, menuItems: seedMenu, ingredients: seedIngredients, recipes: seedRecipes, shifts: seedShifts() };
+  const seed: Record<string, { id: string; tenantId: string }[]> = {
+    users: seedUsers,
+    menuItems: [...seedMenu, ...seedSimulationMenu],
+    ingredients: [...seedIngredients, ...seedSimulationIngredients],
+    recipes: [...seedRecipes, ...seedSimulationRecipes],
+    shifts: seedShifts(),
+  };
   for (const [name, docs] of Object.entries(seed)) for (const doc of docs)
     await database.collection(name).updateOne({ tenantId: doc.tenantId, id: doc.id }, { $setOnInsert: { ...doc, _v: 0 } }, { upsert: true });
 }
@@ -134,4 +140,6 @@ export class MongoStore implements Store {
   async confirmMenuChange(user: User, proposalId: string, confirmation: string): Promise<MenuChangeProposal> { return this.run((s) => confirmMenuChangeInState(s, user, proposalId, confirmation)); }
   async rejectMenuChange(user: User, proposalId: string): Promise<MenuChangeProposal> { return this.run((s) => rejectMenuChangeInState(s, user, proposalId)); }
   async recordAudit(user: User, type: string, detail: string) { await this.run((s) => recordAuditInState(s, user, type, detail)); }
+  async simulation() { return this.read((s) => simulationViewInState(s)); }
+  async resetSimulation(actor: User) { return this.run((s) => resetSimulationInState(s, actor)); }
 }

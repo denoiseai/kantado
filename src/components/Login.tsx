@@ -14,10 +14,10 @@ export default function Login() {
       <label>Correo<input value={email} onChange={e => setEmail(e.target.value)} /></label>
       <label>Contraseña<input type="password" value={password} onChange={e => setPassword(e.target.value)} /></label>
       <button onClick={() => go("/api/auth/login", { email, password })}>Entrar</button>
-      <p className="muted">Para probar todo sin cambiar de usuario: admin@kantado.local / kantado123 (admin demo, solo restaurante ficticio). Gerente: gerente@kantado.local / kantado123</p></section>
+      <p className="muted">Para probar todo sin cambiar de usuario: admin@kantado.local / kantado123 (admin demo, solo restaurante ficticio). Gerente: gerente@kantado.local / kantado123 · Admin simulación 3D: admin@simulacion.kantado.local / kantado123</p></section>
     <section className="card"><h2>Empleado con PIN</h2>
       <label>Empleado<select value={userId} onChange={e => setUserId(e.target.value)}>
-        <option value="caja-demo">Caja</option><option value="cocina-demo">Cocina</option><option value="camarero-demo">Camarero</option><option value="encargado-demo">Encargada</option></select></label>
+        <option value="caja-demo">Caja</option><option value="cocina-demo">Cocina</option><option value="camarero-demo">Camarero</option><option value="encargado-demo">Encargada</option><option value="cocina-simulacion">Cocina simulación 3D</option><option value="caja-simulacion">Caja simulación 3D</option></select></label>
       <label>PIN<input inputMode="numeric" type="password" value={pin} onChange={e => setPin(e.target.value)} /></label>
       <button onClick={() => go("/api/auth/pin", { userId, pin })}>Entrar con PIN</button>
       <p className="muted">PIN demo: caja 1111 · cocina 2222 · camarero 3333 · encargada 4444</p></section>

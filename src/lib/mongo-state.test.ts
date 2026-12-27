@@ -69,8 +69,8 @@ describe("Mongo M0 sin transacciones", () => {
     const { plan } = orderPlan();
     expect(plan.length).toBeLessThan(10);
     expect(plan[0]).toMatchObject({ kind: "update", collection: "ingredients" });
-    expect(plan.at(-1)).toMatchObject({ kind: "insert", collection: "orders" });
-    expect(plan.every((op) => op.collection === "ingredients" || op.collection === "orders")).toBe(true);
+    expect(plan.some((op) => op.kind === "insert" && op.collection === "orders")).toBe(true);
+    expect(plan.every((op) => ["ingredients", "orders", "audits"].includes(op.collection))).toBe(true);
   });
 
   it("aplica pedido y stock secuencialmente sin transacción", async () => {
@@ -79,8 +79,8 @@ describe("Mongo M0 sin transacciones", () => {
     await applyStatePlan(db, plan, versionsOf(before));
     expect(data.get("orders")).toHaveLength(1);
     expect(data.get("orders")![0].id).toBe(order.id);
-    const ternera = data.get("ingredients")!.find((i) => i.id === "ternera")!;
-    expect(ternera.stockMilli).toBe(after.ingredients.find((i) => i.id === "ternera")!.stockMilli);
+    const ternera = data.get("ingredients")!.find((i) => i.id === "ternera" && i.tenantId === "tenant-demo")!;
+    expect(ternera.stockMilli).toBe(after.ingredients.find((i) => i.id === "ternera" && i.tenantId === "tenant-demo")!.stockMilli);
     expect(ternera._v).toBe(1);
   });
 
@@ -93,7 +93,7 @@ describe("Mongo M0 sin transacciones", () => {
     await expect(applyStatePlan(db, plan, versionsOf(before))).rejects.toThrow("fallo simulado");
     expect(data.get("orders") ?? []).toHaveLength(0);
     for (const ing of before.ingredients) {
-      expect(data.get("ingredients")!.find((i) => i.id === ing.id)!.stockMilli).toBe(ing.stockMilli);
+      expect(data.get("ingredients")!.find((i) => i.id === ing.id && i.tenantId === ing.tenantId)!.stockMilli).toBe(ing.stockMilli);
     }
   });
 
@@ -105,26 +105,26 @@ describe("Mongo M0 sin transacciones", () => {
     });
     await expect(applyStatePlan(db, plan, versionsOf(before))).rejects.toMatchObject({ code: 11000 });
     expect(data.get("orders")).toHaveLength(1);
-    expect(data.get("ingredients")!.find((i) => i.id === "ternera")!.stockMilli)
-      .toBe(before.ingredients.find((i) => i.id === "ternera")!.stockMilli);
+    expect(data.get("ingredients")!.find((i) => i.id === "ternera" && i.tenantId === "tenant-demo")!.stockMilli)
+      .toBe(before.ingredients.find((i) => i.id === "ternera" && i.tenantId === "tenant-demo")!.stockMilli);
   });
 
   it("CAS: si otro puesto tocó el stock, conflicto sin pisar su escritura", async () => {
     const { before, plan } = orderPlan();
     const ingredients = structuredClone(before.ingredients) as unknown as Stored[];
     // Otro puesto ya escribió ternera (versión 5) después de nuestra lectura.
-    const ternera = ingredients.find((i) => i.id === "ternera")!;
+    const ternera = ingredients.find((i) => i.id === "ternera" && i.tenantId === "tenant-demo")!;
     ternera.stockMilli = 123_000;
     ternera._v = 5;
     const { db, data } = fakeDb({ ingredients });
     await expect(applyStatePlan(db, plan, versionsOf(before))).rejects.toBeInstanceOf(StateConflictError);
-    const after = data.get("ingredients")!.find((i) => i.id === "ternera")!;
+    const after = data.get("ingredients")!.find((i) => i.id === "ternera" && i.tenantId === "tenant-demo")!;
     expect(after.stockMilli).toBe(123_000);
     expect(after._v).toBe(5);
     expect(data.get("orders") ?? []).toHaveLength(0);
     // Lo aplicado antes del conflicto quedó compensado.
     for (const ing of before.ingredients.filter((i) => i.id !== "ternera")) {
-      expect(data.get("ingredients")!.find((i) => i.id === ing.id)!.stockMilli).toBe(ing.stockMilli);
+      expect(data.get("ingredients")!.find((i) => i.id === ing.id && i.tenantId === ing.tenantId)!.stockMilli).toBe(ing.stockMilli);
     }
   });
 

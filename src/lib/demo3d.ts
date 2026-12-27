@@ -363,3 +363,139 @@ export function boxLabelText(orderCode: string, box: DemoOrderBox): string {
   const menu = box.menuPosition ? ` · Menú ${box.menuPosition}/${box.menuTotal}` : "";
   return `${orderCode} · ${box.label}${menu} · ${box.position}/${box.total} · ${box.modifications}`;
 }
+
+export type DemoLogEvent = {
+  /** Segundos de restaurante desde que abrió la simulación. */
+  t: number;
+  type: string;
+  detail: string;
+};
+
+export function formatSimClock(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
+  const sec = safe % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+export function classifyLogEvent(detail: string): string {
+  const text = detail.toLowerCase();
+  if (/cuello de botella|carril.*lleno|falta la caja/.test(text)) return "cuello-botella";
+  if (/proveedor|almacén|nevera|congelador|repone|repuesto|falta .* en|sin .* ni en/.test(text)) return "stock";
+  if (/cubo|basura|restos separados|merma|caducidad|aceite/.test(text)) return "basura-mermas";
+  if (/mesa|sentado|sienta|comer|bandeja/.test(text) && !/monta la bandeja|bandeja montada/.test(text)) return "mesas";
+  if (/descanso|rotación|fichado|vuelve|ayuda en|polivalente/.test(text)) return "personal";
+  if (/incidencia|derrame|averiado|appcc|baños/.test(text)) return "incidencias";
+  if (/online|rider/.test(text)) return "online";
+  if (/caja|arqueo|efectivo|tarjeta/.test(text)) return "caja";
+  if (/carril|dispensador|cajas etiquetadas|monta la bandeja|bandeja montada/.test(text)) return "dispensador";
+  if (/parrilla|montaje|fritos|cocina|comanda/.test(text)) return "cocina";
+  if (/cliente|grupo|entrado|pedido|listo|entregado|recoge|bebida/.test(text)) return "clientes-pedidos";
+  return "operación";
+}
+
+export type DemoLogSummary = {
+  salesCents: number;
+  served: number;
+  active: number;
+  averageWaitSeconds: number;
+  stationQueues: Record<DemoStation, { max: number; average: number }>;
+  laneFull: number;
+  missingSupply: number;
+  dirtyTables: number;
+  bins: DemoBins;
+  wasteKg: number;
+  helpMoves?: number;
+};
+
+export function bottleneckRecommendations(summary: DemoLogSummary): string[] {
+  const recommendations: string[] = [];
+  (Object.keys(summary.stationQueues) as DemoStation[]).forEach((station) => {
+    const queue = summary.stationQueues[station];
+    if (queue.max >= 5 || queue.average >= 2.5) {
+      recommendations.push(`Añadir una persona en ${stationLabel(station).toLowerCase()} en hora punta: cola máxima ${queue.max}, media ${queue.average.toFixed(1).replace(".", ",")}.`);
+    }
+  });
+  if (summary.laneFull > 0) recommendations.push("Segundo montador de pedidos TPV o carriles más largos: el dispensador se llenó y paró a cocina.");
+  if (summary.missingSupply > 0) recommendations.push("Reponer antes y subir stock mínimo: cocina esperó por ingredientes.");
+  if (summary.dirtyTables >= 2 || Math.max(summary.bins.organico, summary.bins.envases, summary.bins.papel) >= 72) {
+    recommendations.push("Refuerzo de sala en hora punta: mesas sucias o cubos llenos frenan la rotación.");
+  }
+  if (summary.averageWaitSeconds > 600) recommendations.push("Limitar entrada/online cuando cocina sature o avisar tiempo real antes de pedir: la espera media pasa de 10 minutos.");
+  if (!recommendations.length) recommendations.push("Personal suficiente para este ritmo; mantener reposición y limpieza antes de que se acumulen.");
+  return recommendations;
+}
+
+export function logToMarkdown(events: DemoLogEvent[], summary: DemoLogSummary): string {
+  const lines = [
+    "# KANTADO 3D · Registro de simulación",
+    "",
+    `- Ventas: ${formatEuro(summary.salesCents)}`,
+    `- Entregados: ${summary.served}`,
+    `- En marcha al descargar: ${summary.active}`,
+    `- Espera media: ${summary.averageWaitSeconds ? formatClock(summary.averageWaitSeconds) : "—"}`,
+    `- Mermas: ${summary.wasteKg.toFixed(2).replace(".", ",")} kg`,
+    `- Cubos: orgánico ${summary.bins.organico}% · envases ${summary.bins.envases}% · papel ${summary.bins.papel}%`,
+    "",
+    "## Cuellos de botella",
+    "",
+    ...(Object.keys(summary.stationQueues) as DemoStation[]).map((station) =>
+      `- ${stationLabel(station)}: cola máxima ${summary.stationQueues[station].max}, media ${summary.stationQueues[station].average.toFixed(1).replace(".", ",")}`),
+    `- Carril lleno: ${summary.laneFull} veces`,
+    `- Falta de ingrediente: ${summary.missingSupply} veces`,
+    `- Mesas sucias al descargar: ${summary.dirtyTables}`,
+    `- Cambios de puesto polivalentes: ${summary.helpMoves ?? 0}`,
+    "",
+    "## Recomendaciones de personal y operación",
+    "",
+    ...bottleneckRecommendations(summary).map((item) => `- ${item}`),
+    "",
+    "## Eventos",
+    "",
+    "| Hora simulada | Tipo | Evento |",
+    "|---|---|---|",
+    ...events.map((event) => `| ${formatSimClock(event.t)} | ${event.type} | ${event.detail.replaceAll("|", "\\|")} |`),
+    "",
+  ];
+  return lines.join("\n");
+}
+
+export function logToCsv(events: DemoLogEvent[]): string {
+  const escape = (value: string) => `"${value.replaceAll('"', '""')}"`;
+  return [
+    "hora_simulada,segundos,tipo,evento",
+    ...events.map((event) => [formatSimClock(event.t), String(Math.floor(event.t)), escape(event.type), escape(event.detail)].join(",")),
+  ].join("\n");
+}
+
+export function logToJson(events: DemoLogEvent[], summary: DemoLogSummary): string {
+  return JSON.stringify({
+    generado: "KANTADO 3D",
+    resumen: {
+      ventasCentimos: summary.salesCents,
+      entregados: summary.served,
+      enMarcha: summary.active,
+      esperaMediaSegundos: Math.round(summary.averageWaitSeconds),
+      colasPorEstacion: summary.stationQueues,
+      carrilLlenoVeces: summary.laneFull,
+      faltaIngredienteVeces: summary.missingSupply,
+      mesasSucias: summary.dirtyTables,
+      cubos: summary.bins,
+      mermasKg: Number(summary.wasteKg.toFixed(2)),
+      recomendaciones: bottleneckRecommendations(summary),
+    },
+    eventos: events.map((event) => ({ horaSimulada: formatSimClock(event.t), segundos: Math.floor(event.t), tipo: event.type, evento: event.detail })),
+  }, null, 2);
+}
+export function assemblyStepLabel(task: { label: string; total: number; remaining: number }, allergy: boolean): string {
+  const progress = 1 - task.remaining / task.total;
+  if (/ensalada/i.test(task.label)) {
+    return progress < 0.25 ? "cuenco y lechuga" : progress < 0.5 ? "tomate y verdura" : progress < 0.75 ? "aliño" : "tapa, caja y etiqueta";
+  }
+  const steps = allergy
+    ? ["pan inferior", "salsa", "lechuga y tomate", "ALERGIA: sin queso, utensilios limpios", "carne de parrilla", "tapa", "caja y etiqueta"]
+    : ["pan inferior", "salsa", "lechuga y tomate", "queso", "carne de parrilla", "tapa", "caja y etiqueta"];
+  return steps[Math.min(steps.length - 1, Math.floor(progress * steps.length))];
+}
+

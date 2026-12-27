@@ -124,3 +124,33 @@ describe("demo 3D dispensador y etiquetas", () => {
     expect(boxLabelText(order.code, boxes[0])).toContain("ALERGIA · sin queso");
   });
 });
+
+import {
+  bottleneckRecommendations, classifyLogEvent, formatSimClock, logToCsv, logToJson, logToMarkdown,
+} from "./demo3d";
+
+describe("demo 3D registro", () => {
+  it("clasifica eventos y exporta MD, CSV y JSON con resumen", () => {
+    const events = [
+      { t: 65, type: classifyLogEvent("Cuello de botella: carril de patatas lleno"), detail: "Cuello de botella: carril de patatas lleno" },
+      { t: 130, type: classifyLogEvent("Proveedor deja 4 cajas en almacén"), detail: "Proveedor deja 4 cajas en almacén" },
+    ];
+    const summary = {
+      salesCents: 27435, served: 3, active: 8, averageWaitSeconds: 1013,
+      stationQueues: {
+        parrilla: { max: 6, average: 3.2 },
+        montaje: { max: 7, average: 3.8 },
+        fritos: { max: 6, average: 3.1 },
+      },
+      laneFull: 2, missingSupply: 1, dirtyTables: 2,
+      bins: { organico: 80, envases: 40, papel: 30 }, wasteKg: 1.25,
+    };
+    expect(formatSimClock(3725)).toBe("01:02:05");
+    expect(events.map((event) => event.type)).toEqual(["cuello-botella", "stock"]);
+    expect(bottleneckRecommendations(summary).join(" ")).toContain("parrilla");
+    expect(logToMarkdown(events, summary)).toContain("274,35 €");
+    expect(logToMarkdown(events, summary)).toContain("Recomendaciones de personal");
+    expect(logToCsv(events)).toContain("00:01:05,65");
+    expect(JSON.parse(logToJson(events, summary)).eventos).toHaveLength(2);
+  });
+});

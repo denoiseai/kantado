@@ -23,7 +23,7 @@ export interface RecipeLine { ingredientId: string; qtyMilli: number }
 export interface Recipe { id: string; tenantId: string; localId: string; itemId: string; lines: RecipeLine[] }
 export interface OrderLine { itemId: string; nameEs: string; station: string; qty: number; unitPriceCents: number; lineTotalCents: number; allergens: string[]; status?: OrderStatus; modifiers?: OrderModifiers; modifierLabels?: string[] }
 export interface Discount { percentBps: number; amountCents: number; reason: string; requestedBy: string; approvedBy?: string }
-export interface Order { id: string; tenantId: string; localId: string; clientOrderId: string; pickupCode: string; ticketNumber: string; channel: Channel; status: OrderStatus; lines: OrderLine[]; subtotalCents: number; discount?: Discount; totalCents: number; taxCents: number; payment: { method: "tarjeta_simulada" | "efectivo"; status: "pagado_simulado" | "pagado_efectivo"; amountCents: number }; createdBy: string; createdAt: string; promisedAt: string; cashSessionId?: string }
+export interface Order { id: string; tenantId: string; localId: string; clientOrderId: string; pickupCode: string; ticketNumber: string; channel: Channel; status: OrderStatus; lines: OrderLine[]; subtotalCents: number; discount?: Discount; totalCents: number; taxCents: number; payment: { method: "tarjeta_simulada" | "efectivo"; status: "pagado_simulado" | "pagado_efectivo"; amountCents: number }; createdBy: string; createdAt: string; promisedAt: string; cashSessionId?: string; simulation?: boolean; source?: string }
 export interface CreateOrderInput { clientOrderId: string; channel: Channel; paymentMethod: "tarjeta_simulada" | "efectivo"; lines: { itemId: string; qty: number; modifiers?: OrderModifiers }[]; discountPercentBps?: number; discountReason?: string; approverPinHash?: string }
 export interface Shift { id: string; tenantId: string; localId: string; userId: string; date: string; start: string; end: string; station: string }
 export interface ClockEvent { id: string; tenantId: string; localId: string; userId: string; action: "entrada" | "salida" | "pausa" | "fin_pausa"; station: string; at: string }
@@ -39,6 +39,8 @@ const PIN: Record<string, string> = {
   "4444": "kantado-demo-salt:9e1119e981f629ddc52a683b63efb18c66e37118c0ea6a813dc5d8fde6f1c4b3",
   "9999": "kantado-demo-salt:6edf416060e5e5ac3ce07f1382557c750553a109318c326eb1075dab54fac2a9",
 };
+export const SIM_TENANT_ID = "tenant-simulacion";
+export const SIM_LOCAL_ID = "local-simulacion";
 export const seedUsers: User[] = [
   // Admin demo (Ángel, 2026-12-27: «que el admin pueda hacer de todo» para
   // probar sin volverse locos). Solo existe en el tenant demo ficticio, con
@@ -54,6 +56,13 @@ export const seedUsers: User[] = [
   { id: "cocina-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Cocina demo", role: "cocina", pinHash: PIN["2222"], station: "plancha", hourlyCostCents: 1300 },
   { id: "camarero-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Camarero demo", role: "camarero", pinHash: PIN["3333"], station: "sala", hourlyCostCents: 1200 },
   { id: "gerente-otro", tenantId: "tenant-otro", localId: "local-otro", name: "Gerente otro restaurante", role: "gerente", email: "gerente@otro.local", passwordHash: PASS },
+  // Tenant simulación 3D: pedidos reales de la demo, aislados del tenant demo principal.
+  { id: "admin-simulacion", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, name: "Admin simulación", role: "dueno", email: "admin@simulacion.kantado.local", passwordHash: PASS, pinHash: PIN["4444"], station: "sala", hourlyCostCents: 0 },
+  { id: "gerente-simulacion", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, name: "Gerente simulación", role: "gerente", email: "gerente@simulacion.kantado.local", passwordHash: PASS, pinHash: PIN["4444"], station: "sala", hourlyCostCents: 1800 },
+  { id: "quiosco-simulacion", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, name: "Quiosco simulación 3D", role: "quiosco", pinHash: PIN["9999"], station: "quiosco" },
+  { id: "caja-simulacion", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, name: "Caja simulación", role: "caja", pinHash: PIN["1111"], station: "caja", hourlyCostCents: 1200 },
+  { id: "cocina-simulacion", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, name: "Cocina simulación", role: "cocina", pinHash: PIN["2222"], station: "plancha", hourlyCostCents: 1300 },
+  { id: "camarero-simulacion", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, name: "Sala simulación", role: "camarero", pinHash: PIN["3333"], station: "sala", hourlyCostCents: 1200 },
 ];
 export const seedMenu: MenuItem[] = [
   { id: "menu-clasico", tenantId: "tenant-demo", localId: "local-centro", station: "plancha", priceCents: 1195, taxRateBps: 1000, allergens: ["gluten", "huevo"], name: { es: "Menú hamburguesa", en: "Burger menu" }, description: { es: "Hamburguesa + patatas + bebida. Precio cerrado.", en: "Burger + fries + drink. Fixed price." }, available: true, category: "Menús", subcategory: "Clásicos", image: "/images/menu-clasico.svg", isMenu: true, components: ["Hamburguesa KANTADO", "Patatas fritas", "Bebida a elegir"] },
@@ -69,17 +78,42 @@ const ing = (id: string, name: string, unit: Ingredient["unit"], stock: number, 
 export const seedIngredients: Ingredient[] = [ing("pan", "Pan de hamburguesa", "ud", 40, 10), ing("ternera", "Ternera", "g", 6000, 1200), ing("queso", "Queso", "g", 1000, 200), ing("patata", "Patata", "g", 9000, 1500), ing("lechuga", "Lechuga", "g", 1600, 400), ing("tomate", "Tomate", "g", 1000, 250), ing("nuez", "Nuez", "g", 100, 50), ing("lata", "Refresco lata", "ud", 48, 12), ing("agua", "Agua botella", "ud", 48, 12), ing("bacon", "Bacon", "g", 900, 200)];
 const rec = (itemId: string, lines: [string, number][]): Recipe => ({ id: `receta-${itemId}`, tenantId: "tenant-demo", localId: "local-centro", itemId, lines: lines.map(([ingredientId, qty]) => ({ ingredientId, qtyMilli: qty * 1000 })) });
 export const seedRecipes: Recipe[] = [rec("menu-clasico", [["pan", 1], ["ternera", 120], ["queso", 20], ["patata", 150], ["lata", 1]]), rec("menu-ensalada", [["lechuga", 80], ["tomate", 50], ["nuez", 10], ["patata", 150], ["lata", 1]]), rec("burger", [["pan", 1], ["ternera", 120], ["queso", 20]]), rec("patatas", [["patata", 150]]), rec("ensalada", [["lechuga", 80], ["tomate", 50], ["nuez", 10]]), rec("refresco", [["lata", 1]]), rec("agua", [["agua", 1]])];
+export const seedSimulationMenu: MenuItem[] = [
+  ...seedMenu.filter((item) => item.tenantId === "tenant-demo").map((item) => ({ ...structuredClone(item), tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID })),
+  { id: "croquetas", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, station: "fritura", priceCents: 650, taxRateBps: 1000, allergens: ["gluten", "huevo", "leche"], name: { es: "Croquetas", en: "Croquettes" }, description: { es: "Croquetas de la simulación", en: "Simulation croquettes" }, available: true, category: "Acompañamientos", subcategory: "Fritura", image: "/images/patatas.svg" },
+];
+export const seedSimulationIngredients: Ingredient[] = seedIngredients.map((item) => ({
+  ...structuredClone(item), tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID,
+  stockMilli: item.stockMilli * 30, minMilli: item.minMilli * 2,
+}));
+export const seedSimulationRecipes: Recipe[] = [
+  ...seedRecipes.map((item) => ({ ...structuredClone(item), tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID })),
+  { id: "receta-croquetas", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, itemId: "croquetas", lines: [{ ingredientId: "patata", qtyMilli: 120_000 }] },
+];
 export function seedShifts(now = new Date()): Shift[] {
   const date = now.toISOString().slice(0, 10);
   const mk = (userId: string, start: string, end: string, station: string): Shift => ({ id: `turno-${userId}-${date}`, tenantId: "tenant-demo", localId: "local-centro", userId, date, start, end, station });
-  return [mk("gerente-demo", "09:00", "17:00", "sala"), mk("caja-demo", "10:00", "18:00", "caja"), mk("cocina-demo", "10:00", "18:00", "plancha"), mk("camarero-demo", "12:00", "20:00", "sala")];
+  const sim = (userId: string, start: string, end: string, station: string): Shift => ({ id: `turno-${userId}-${date}`, tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, userId, date, start, end, station });
+  return [
+    mk("gerente-demo", "09:00", "17:00", "sala"), mk("caja-demo", "10:00", "18:00", "caja"), mk("cocina-demo", "10:00", "18:00", "plancha"), mk("camarero-demo", "12:00", "20:00", "sala"),
+    sim("gerente-simulacion", "09:00", "17:00", "sala"), sim("caja-simulacion", "10:00", "18:00", "caja"), sim("cocina-simulacion", "10:00", "18:00", "plancha"), sim("camarero-simulacion", "12:00", "20:00", "sala"),
+  ];
 }
-export function seedState(): State { return structuredClone({ users: seedUsers, menu: seedMenu, ingredients: seedIngredients, recipes: seedRecipes, orders: [], shifts: seedShifts(), clocks: [], cash: [], audits: [], proposals: [] }); }
+export function seedState(): State {
+  return structuredClone({
+    users: seedUsers,
+    menu: [...seedMenu, ...seedSimulationMenu],
+    ingredients: [...seedIngredients, ...seedSimulationIngredients],
+    recipes: [...seedRecipes, ...seedSimulationRecipes],
+    orders: [], shifts: seedShifts(), clocks: [], cash: [], audits: [], proposals: [],
+  });
+}
 export type Action = "menu:read" | "order:create" | "order:read" | "order:advance" | "stock:read" | "stock:write" | "staff:read" | "cash:write" | "audit:read";
 /** Admin de pruebas: solo el usuario semilla del tenant demo ficticio. */
 export const isDemoAdmin = (user: User) => user.id === "admin-demo" && user.tenantId === "tenant-demo" && user.role === "dueno";
+export const isSimulationAdmin = (user: User) => user.id === "admin-simulacion" && user.tenantId === SIM_TENANT_ID && user.role === "dueno";
 export function can(user: User, action: Action) {
-  if (isDemoAdmin(user)) return true;
+  if (isDemoAdmin(user) || isSimulationAdmin(user)) return true;
   if (["dueno", "gerente", "encargado"].includes(user.role)) return true;
   if (action === "menu:read") return true;
   if (action === "order:create") return ["quiosco", "caja", "camarero"].includes(user.role);
@@ -175,8 +209,12 @@ export function createOrderInState(state: State, user: User, input: CreateOrderI
   for (const [id, qty] of need) state.ingredients.find((i) => sameLocal(user, i) && i.id === id)!.stockMilli -= qty;
   const day = now.toISOString().slice(0, 10).replaceAll("-", "");
   const seq = state.orders.filter((o) => sameLocal(user, o) && o.createdAt.startsWith(now.toISOString().slice(0, 10))).length + 1;
-  const order: Order = { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, clientOrderId: input.clientOrderId, pickupCode: pickupCode(input.clientOrderId), ticketNumber: `${day}-${String(seq).padStart(4, "0")}`, channel: input.channel, status: "recibido", lines, subtotalCents, discount, totalCents, taxCents, payment: { method: input.paymentMethod, status: input.paymentMethod === "efectivo" ? "pagado_efectivo" : "pagado_simulado", amountCents: totalCents }, createdBy: user.id, createdAt: now.toISOString(), promisedAt: new Date(now.getTime() + 12 * 60000).toISOString(), cashSessionId: input.paymentMethod === "efectivo" ? openCash?.id : undefined };
+  const order: Order = { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, clientOrderId: input.clientOrderId, pickupCode: pickupCode(input.clientOrderId), ticketNumber: `${day}-${String(seq).padStart(4, "0")}`, channel: input.channel, status: "recibido", lines, subtotalCents, discount, totalCents, taxCents, payment: { method: input.paymentMethod, status: input.paymentMethod === "efectivo" ? "pagado_efectivo" : "pagado_simulado", amountCents: totalCents }, createdBy: user.id, createdAt: now.toISOString(), promisedAt: new Date(now.getTime() + 12 * 60000).toISOString(), cashSessionId: input.paymentMethod === "efectivo" ? openCash?.id : undefined,
+    simulation: user.tenantId === SIM_TENANT_ID,
+    source: user.tenantId === SIM_TENANT_ID ? "demo-3d" : undefined };
   state.orders.push(order);
+  audit(state, user, order.simulation ? "simulacion_pedido_creado" : "pedido_creado",
+    `${order.pickupCode} · ticket ${order.ticketNumber} · ${order.lines.map((l) => `${l.qty}× ${l.nameEs}`).join(", ")} · ${order.totalCents} céntimos · pago ${order.payment.status}${order.simulation ? " · SIMULACIÓN" : ""}`, now);
   if (discount) audit(state, user, "descuento", `Ticket ${order.ticketNumber}: -${discount.amountCents} céntimos (${percentBps / 100}%) · ${discount.reason}${discount.approvedBy ? ` · aprobado por ${discount.approvedBy}` : ""}`, now);
   return order;
 }
@@ -259,6 +297,8 @@ export function advanceOrderInState(state: State, user: User, orderId: string, s
     else throw new Error(`La estación ${target} ya terminó este pedido`);
   }
   order.status = order.lines.every((l) => l.status === "entregado") ? "entregado" : order.lines.every((l) => l.status === "listo" || l.status === "entregado") ? "listo" : order.lines.some((l) => l.status === "preparando" || l.status === "listo") ? "preparando" : "recibido";
+  audit(state, user, order.simulation ? "simulacion_pedido_avance" : "pedido_avance",
+    `${order.pickupCode} · estación ${target} · estado ${order.status}${order.simulation ? " · SIMULACIÓN" : ""}`);
   return order;
 }
 
@@ -318,6 +358,38 @@ export function rejectMenuChangeInState(state: State, user: User, proposalId: st
 }
 export function recordAuditInState(state: State, user: User, type: string, detail: string) { audit(state, user, type, detail); }
 
+export function simulationViewInState(state: State) {
+  const sim = { tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID };
+  const orders = state.orders.filter((o) => o.tenantId === sim.tenantId && o.localId === sim.localId).slice().reverse();
+  return {
+    tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, simulation: true,
+    orders,
+    audits: state.audits.filter((a) => a.tenantId === sim.tenantId && a.localId === sim.localId).slice().reverse(),
+    ingredients: state.ingredients.filter((i) => i.tenantId === sim.tenantId && i.localId === sim.localId),
+    cash: state.cash.filter((c) => c.tenantId === sim.tenantId && c.localId === sim.localId),
+    staff: state.users.filter((u) => u.tenantId === sim.tenantId && u.localId === sim.localId).map(publicUser),
+    salesCents: orders.reduce((sum, order) => sum + order.totalCents, 0),
+    active: orders.filter((order) => order.status !== "entregado").length,
+  };
+}
+export function resetSimulationInState(state: State, actor: User) {
+  if (!isSimulationAdmin(actor) && !isDemoAdmin(actor)) throw new Error("Solo el admin puede reiniciar la simulación");
+  const isSim = (x: { tenantId: string; localId?: string }) => x.tenantId === SIM_TENANT_ID && x.localId === SIM_LOCAL_ID;
+  const removedOrders = state.orders.filter(isSim).length;
+  state.orders = state.orders.filter((x) => !isSim(x));
+  state.clocks = state.clocks.filter((x) => !isSim(x));
+  state.cash = state.cash.filter((x) => !isSim(x));
+  state.audits = state.audits.filter((x) => !isSim(x));
+  state.proposals = state.proposals.filter((x) => !isSim(x));
+  state.menu = [...state.menu.filter((x) => !isSim(x)), ...structuredClone(seedSimulationMenu)];
+  state.ingredients = [...state.ingredients.filter((x) => !isSim(x)), ...structuredClone(seedSimulationIngredients)];
+  state.recipes = [...state.recipes.filter((x) => !isSim(x)), ...structuredClone(seedSimulationRecipes)];
+  state.shifts = [...state.shifts.filter((x) => !isSim(x)), ...seedShifts().filter(isSim)];
+  const admin = state.users.find((u) => u.id === "admin-simulacion") ?? actor;
+  audit(state, admin, "simulacion_reset", `Simulación reiniciada por ${actor.id}: ${removedOrders} pedidos borrados solo del tenant simulación`);
+  return { removedOrders, ...simulationViewInState(state) };
+}
+
 export interface Store {
   userById(id: string): Promise<User | null>; userByEmail(email: string): Promise<User | null>;
   menu(user: User): Promise<MenuItem[]>; createOrder(user: User, input: CreateOrderInput): Promise<Order>;
@@ -332,6 +404,8 @@ export interface Store {
   confirmMenuChange(user: User, proposalId: string, confirmation: string): Promise<MenuChangeProposal>;
   rejectMenuChange(user: User, proposalId: string): Promise<MenuChangeProposal>;
   recordAudit(user: User, type: string, detail: string): Promise<void>;
+  simulation(): Promise<ReturnType<typeof simulationViewInState>>;
+  resetSimulation(actor: User): Promise<ReturnType<typeof resetSimulationInState>>;
 }
 export class MemoryStore implements Store {
   state: State = seedState();
@@ -354,4 +428,6 @@ export class MemoryStore implements Store {
   async confirmMenuChange(user: User, proposalId: string, confirmation: string) { return confirmMenuChangeInState(this.state, user, proposalId, confirmation); }
   async rejectMenuChange(user: User, proposalId: string) { return rejectMenuChangeInState(this.state, user, proposalId); }
   async recordAudit(user: User, type: string, detail: string) { recordAuditInState(this.state, user, type, detail); }
+  async simulation() { return simulationViewInState(this.state); }
+  async resetSimulation(actor: User) { return resetSimulationInState(this.state, actor); }
 }

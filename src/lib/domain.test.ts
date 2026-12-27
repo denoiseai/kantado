@@ -139,3 +139,35 @@ describe("admin demo puede hacer de todo (solo tenant demo)", () => {
     expect((await s.menu(admin)).find((m) => m.id === "burger")?.priceCents).toBe(895);
   });
 });
+
+describe("tenant simulación 3D", () => {
+  it("crea pedidos reales aislados y reset no toca demo principal", async () => {
+    const s = new MemoryStore();
+    const demoKiosk = (await s.userById("quiosco-demo"))!;
+    const simKiosk = (await s.userById("quiosco-simulacion"))!;
+    const simKitchen = (await s.userById("cocina-simulacion"))!;
+    const simAdmin = (await s.userById("admin-simulacion"))!;
+    const demoOrder = await s.createOrder(demoKiosk, {
+      clientOrderId: "demo-principal-1", channel: "kiosko", paymentMethod: "tarjeta_simulada",
+      lines: [{ itemId: "burger", qty: 1 }],
+    });
+    const simOrder = await s.createOrder(simKiosk, {
+      clientOrderId: "sim3d-test-1", channel: "kiosko", paymentMethod: "tarjeta_simulada",
+      lines: [{ itemId: "menu-clasico", qty: 2, modifiers: { remove: ["queso"] } }, { itemId: "croquetas", qty: 1 }],
+    });
+    expect(simOrder.tenantId).toBe("tenant-simulacion");
+    expect(simOrder.simulation).toBe(true);
+    expect(simOrder.payment.status).toBe("pagado_simulado");
+    expect((await s.orders(demoKiosk)).map((o) => o.id)).toEqual([demoOrder.id]);
+    expect((await s.orders(simKitchen)).map((o) => o.id)).toEqual([simOrder.id]);
+    await s.advance(simKitchen, simOrder.id, "plancha");
+    await s.advance(simKitchen, simOrder.id, "plancha");
+    await s.advance(simKitchen, simOrder.id, "fritura");
+    await s.advance(simKitchen, simOrder.id, "fritura");
+    expect((await s.simulation()).orders[0].status).toBe("listo");
+    const reset = await s.resetSimulation(simAdmin);
+    expect(reset.removedOrders).toBe(1);
+    expect((await s.simulation()).orders).toHaveLength(0);
+    expect((await s.orders(demoKiosk)).map((o) => o.id)).toEqual([demoOrder.id]);
+  });
+});
