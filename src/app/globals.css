@@ -34,3 +34,10 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
  .demo3d-panel{top:auto;right:9px;left:9px;bottom:9px;width:auto;max-height:43dvh;padding:10px;border-radius:19px}
  .demo3d-orders article:nth-child(n+3){display:none}.demo3d-help{display:none}.demo3d-stats strong{font-size:14px}
 }
+.demo3d-ready{background:#14532d;color:#4ade80;border-radius:13px;padding:10px 12px;font-weight:900;text-align:center;margin:11px 0 0}
+.demo3d-stations{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 11px}
+.demo3d-stations span{background:white;border:1px solid #ead9bd;border-radius:99px;padding:5px 9px;font-size:12px;font-weight:700}
+.demo3d-tasks{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.demo3d-tasks span{background:#fff7e6;border:1px solid #ead9bd;border-radius:99px;padding:3px 8px;font-size:12px;font-weight:800;color:#92400e}
+.demo3d-tasks span.hecha{background:#dcfce7;color:#166534}
+.demo3d-tasks span.haciendo{background:#fef3c7;color:#92400e}
