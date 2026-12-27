@@ -234,3 +234,13 @@
 - Probado en local: 16 tests en verde (6 nuevos de plan/CAS/compensación/duplicado), typecheck y build Next en verde.
 - Subido a GitHub `denoiseai/kantado` main commit `96e7c42d5eab57ee476f816ad7071df49f3b1d46` y desplegado en Vercel producción (proyecto kantado, despliegue `dpl_1LD8LypMWXZVKY9nmhLm2Gdw3dTa` READY, por ficheros porque Vercel no tiene Login Connection de GitHub; intento gitSource falló `git_info_fail`). `MONGODB_URI` no se tocó.
 - Verificado en público https://kantado.vercel.app: pedido quiosco hamburguesa 8,95 € creado, cocina lo ve «recibido» con su código de recogida; repetir el mismo `clientOrderId` devuelve el mismo pedido sin duplicar y sin descontar stock otra vez (primera vez descuenta pan/ternera/queso, repetición descuenta cero).
+
+## 2026-12-27 — MCP de gerente conectado (endpoint remoto)
+
+- Ángel: «Conecta al mcp como gerente». Construido servidor MCP de gerente remoto en la app Next.js: `POST /api/mcp/gerente` (Streamable HTTP, JSON-RPC 2.0: `initialize`, `ping`, `tools/list`, `tools/call`), separado de desarrollo/QA y de cliente/empleado.
+- Llave por persona/tenant/local: `Authorization: Bearer` contra `KANTADO_MCP_GERENTE_KEY` secreta en Vercel, ligada a `KANTADO_MCP_GERENTE_USER_ID` (gerente demo). Sin llave o con llave mala: 401. Solo rol dueño/gerente; tenant/local salen de esa identidad, nunca de argumentos.
+- Herramientas consultar: `ventas_resumen` (día Europe/Madrid, céntimos, canal/pago/estado, platos), `pedidos_listar`, `carta_consultar`, `stock_consultar`, `personal_consultar`, `caja_consultar` (ciega: sin esperado antes de cerrar), `auditoria_consultar`. Consultas sensibles auditadas.
+- Herramientas cambiar con confirmación: `proponer_cambio_carta` crea propuesta pendiente 24 h sin aplicar nada (precio en céntimos y/o disponibilidad, motivo, valor anterior/nuevo); `confirmar_cambio_carta` solo aplica con confirmación explícita `CONFIRMO`, si la carta no cambió desde la propuesta; `rechazar_cambio_carta` descarta. Todo auditado con quién/cuándo/anterior/nuevo.
+- Propuestas guardadas en Mongo (colección `proposals`, tenant/local) con el mismo camino secuencial CAS de la demo M0.
+- Probado en local: 21 tests en verde (5 nuevos MCP: initialize/tools, consultas solo de su local, caja no entra, proponer no aplica, CONFIRMO obligatorio, otro tenant intocable), typecheck y build en verde, humo HTTP real sin llave 401 y con llave `ventas_resumen` OK.
+- Conector oficial de Muse: pendiente OAuth 2.1 (descubrimiento, registro, scopes por persona) y revisión de Meta; este endpoint con llave es el servidor al que se conectará. Mientras tanto se conecta cualquier cliente MCP remoto que acepte URL + Bearer.

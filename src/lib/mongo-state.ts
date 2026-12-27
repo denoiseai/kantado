@@ -1,7 +1,7 @@
 import type { State } from "./domain";
 
 export type StateDoc = { id: string; tenantId: string; localId?: string } & Record<string, unknown>;
-export type CollectionName = "ingredients" | "orders" | "cash" | "clocks" | "audits" | "users" | "menuItems" | "recipes" | "shifts";
+export type CollectionName = "ingredients" | "orders" | "cash" | "clocks" | "audits" | "users" | "menuItems" | "recipes" | "shifts" | "proposals";
 export const STATE_COLLECTIONS: { name: CollectionName; docs: (state: State) => StateDoc[] }[] = [
   { name: "ingredients", docs: (s) => s.ingredients as unknown as StateDoc[] },
   { name: "orders", docs: (s) => s.orders as unknown as StateDoc[] },
@@ -12,6 +12,7 @@ export const STATE_COLLECTIONS: { name: CollectionName; docs: (state: State) => 
   { name: "menuItems", docs: (s) => s.menu as unknown as StateDoc[] },
   { name: "recipes", docs: (s) => s.recipes as unknown as StateDoc[] },
   { name: "shifts", docs: (s) => s.shifts as unknown as StateDoc[] },
+  { name: "proposals", docs: (s) => (s.proposals ?? []) as unknown as StateDoc[] },
 ];
 
 export interface StateOp {

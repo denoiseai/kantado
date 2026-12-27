@@ -1,10 +1,10 @@
 import { MongoClient, type Db } from "mongodb";
-import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedUsers, staffView, type CreateOrderInput, type Order, type State, type Store, type User } from "./domain";
+import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedUsers, staffView, salesSummaryInState, proposeMenuChangeInState, confirmMenuChangeInState, rejectMenuChangeInState, recordAuditInState, type CreateOrderInput, type MenuChangeProposal, type Order, type State, type Store, type User } from "./domain";
 import { applyStatePlan, planStateSave, StateConflictError, STATE_COLLECTIONS, versionKey, type CollectionName } from "./mongo-state";
 
 let clientPromise: Promise<MongoClient> | undefined;
 let initPromise: Promise<void> | undefined;
-const COLLECTIONS: CollectionName[] = ["users", "menuItems", "ingredients", "recipes", "orders", "shifts", "clocks", "cash", "audits"];
+const COLLECTIONS: CollectionName[] = ["users", "menuItems", "ingredients", "recipes", "orders", "shifts", "clocks", "cash", "audits", "proposals"];
 
 async function connect() {
   clientPromise ??= new MongoClient(process.env.MONGODB_URI!).connect();
@@ -62,7 +62,7 @@ async function loadState(database: Db): Promise<{ state: State; versions: Map<st
     users: byCollection.get("users"), menu: byCollection.get("menuItems"),
     ingredients: byCollection.get("ingredients"), recipes: byCollection.get("recipes"),
     orders: byCollection.get("orders"), shifts: byCollection.get("shifts"),
-    clocks: byCollection.get("clocks"), cash: byCollection.get("cash"), audits: byCollection.get("audits"),
+    clocks: byCollection.get("clocks"), cash: byCollection.get("cash"), audits: byCollection.get("audits"), proposals: byCollection.get("proposals") ?? [],
   } as State;
   return { state, versions };
 }
@@ -129,4 +129,9 @@ export class MongoStore implements Store {
   async openCash(user: User, floatCents: number) { return this.run((s) => openCashInState(s, user, floatCents)); }
   async closeCash(user: User, countedCents: number) { return this.run((s) => closeCashInState(s, user, countedCents)); }
   async audits(user: User) { return this.read((s) => { requireCan(user, "audit:read"); return s.audits.filter((a) => a.tenantId === user.tenantId && a.localId === user.localId).slice().reverse(); }); }
+  async salesSummary(user: User, date?: string) { return this.read((s) => salesSummaryInState(s, user, date)); }
+  async proposeMenuChange(user: User, input: Parameters<typeof proposeMenuChangeInState>[2]): Promise<MenuChangeProposal> { return this.run((s) => proposeMenuChangeInState(s, user, input)); }
+  async confirmMenuChange(user: User, proposalId: string, confirmation: string): Promise<MenuChangeProposal> { return this.run((s) => confirmMenuChangeInState(s, user, proposalId, confirmation)); }
+  async rejectMenuChange(user: User, proposalId: string): Promise<MenuChangeProposal> { return this.run((s) => rejectMenuChangeInState(s, user, proposalId)); }
+  async recordAudit(user: User, type: string, detail: string) { await this.run((s) => recordAuditInState(s, user, type, detail)); }
 }

@@ -29,7 +29,8 @@ export interface Shift { id: string; tenantId: string; localId: string; userId: 
 export interface ClockEvent { id: string; tenantId: string; localId: string; userId: string; action: "entrada" | "salida" | "pausa" | "fin_pausa"; station: string; at: string }
 export interface CashSession { id: string; tenantId: string; localId: string; openedBy: string; openedAt: string; floatCents: number; closedBy?: string; closedAt?: string; countedCents?: number; expectedCents?: number; differenceCents?: number }
 export interface AuditEvent { id: string; tenantId: string; localId: string; actorId: string; type: string; detail: string; at: string }
-export interface State { users: User[]; menu: MenuItem[]; ingredients: Ingredient[]; recipes: Recipe[]; orders: Order[]; shifts: Shift[]; clocks: ClockEvent[]; cash: CashSession[]; audits: AuditEvent[] }
+export interface MenuChangeProposal { id: string; tenantId: string; localId: string; actorId: string; itemId: string; itemName: string; reason: string; oldPriceCents: number; newPriceCents?: number; oldAvailable: boolean; newAvailable?: boolean; status: "pendiente" | "aplicada" | "rechazada"; createdAt: string; expiresAt: string; resolvedAt?: string; resolvedBy?: string }
+export interface State { users: User[]; menu: MenuItem[]; ingredients: Ingredient[]; recipes: Recipe[]; orders: Order[]; shifts: Shift[]; clocks: ClockEvent[]; cash: CashSession[]; audits: AuditEvent[]; proposals: MenuChangeProposal[] }
 const PASS = "kantado-demo-salt:24f982c46179d326b900143da0536d57014f208faedaa9e86d86005235eb8f2e";
 const PIN: Record<string, string> = {
   "1111": "kantado-demo-salt:94a3095a12721ec34cc65e698f9c3bc6eb55eea7f1382c091e515317d54ee16e",
@@ -67,7 +68,7 @@ export function seedShifts(now = new Date()): Shift[] {
   const mk = (userId: string, start: string, end: string, station: string): Shift => ({ id: `turno-${userId}-${date}`, tenantId: "tenant-demo", localId: "local-centro", userId, date, start, end, station });
   return [mk("gerente-demo", "09:00", "17:00", "sala"), mk("caja-demo", "10:00", "18:00", "caja"), mk("cocina-demo", "10:00", "18:00", "plancha"), mk("camarero-demo", "12:00", "20:00", "sala")];
 }
-export function seedState(): State { return structuredClone({ users: seedUsers, menu: seedMenu, ingredients: seedIngredients, recipes: seedRecipes, orders: [], shifts: seedShifts(), clocks: [], cash: [], audits: [] }); }
+export function seedState(): State { return structuredClone({ users: seedUsers, menu: seedMenu, ingredients: seedIngredients, recipes: seedRecipes, orders: [], shifts: seedShifts(), clocks: [], cash: [], audits: [], proposals: [] }); }
 export type Action = "menu:read" | "order:create" | "order:read" | "order:advance" | "stock:read" | "stock:write" | "staff:read" | "cash:write" | "audit:read";
 export function can(user: User, action: Action) {
   if (["dueno", "gerente", "encargado"].includes(user.role)) return true;
@@ -251,6 +252,63 @@ export function advanceOrderInState(state: State, user: User, orderId: string, s
   order.status = order.lines.every((l) => l.status === "entregado") ? "entregado" : order.lines.every((l) => l.status === "listo" || l.status === "entregado") ? "listo" : order.lines.some((l) => l.status === "preparando" || l.status === "listo") ? "preparando" : "recibido";
   return order;
 }
+
+// ---- MCP de gerente: consultar / proponer / cambiar con confirmación ----
+export function requireManager(user: User) { if (!["dueno", "gerente"].includes(user.role)) throw new Error("El MCP de gerente es solo para dueño o gerente"); }
+const madridDate = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+export function salesSummaryInState(state: State, user: User, date?: string) {
+  requireManager(user);
+  const day = date?.trim() || madridDate(new Date().toISOString());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Fecha no válida, usa AAAA-MM-DD");
+  const orders = state.orders.filter((o) => sameLocal(user, o) && madridDate(o.createdAt) === day);
+  const sum = (fn: (o: Order) => number) => orders.reduce((a, o) => a + fn(o), 0);
+  const by = (key: (o: Order) => string) => Object.fromEntries([...new Set(orders.map(key))].map((k) => [k, { pedidos: orders.filter((o) => key(o) === k).length, totalCentimos: orders.filter((o) => key(o) === k).reduce((a, o) => a + o.totalCents, 0) }]));
+  const items = new Map<string, { nombre: string; cantidad: number; totalCentimos: number }>();
+  for (const o of orders) for (const l of o.lines) { const x = items.get(l.itemId) ?? { nombre: l.nameEs, cantidad: 0, totalCentimos: 0 }; x.cantidad += l.qty; x.totalCentimos += l.lineTotalCents; items.set(l.itemId, x); }
+  const totalCentimos = sum((o) => o.totalCents);
+  return { fecha: day, moneda: "EUR", pedidos: orders.length, totalCentimos, total: formatMoney(totalCentimos), ticketMedioCentimos: orders.length ? Math.round(totalCentimos / orders.length) : 0, ivaIncluidoCentimos: sum((o) => o.taxCents), descuentosCentimos: sum((o) => o.discount?.amountCents ?? 0), porCanal: by((o) => o.channel), porPago: by((o) => o.payment.method), porEstado: by((o) => o.status), platosMasVendidos: [...items.values()].sort((a, b) => b.cantidad - a.cantidad).slice(0, 10) };
+}
+export function proposeMenuChangeInState(state: State, user: User, input: { itemId: string; priceCents?: number; available?: boolean; reason: string }, now = new Date()): MenuChangeProposal {
+  requireManager(user);
+  if (!input.reason?.trim()) throw new Error("El cambio necesita motivo");
+  if (input.priceCents === undefined && input.available === undefined) throw new Error("Di qué cambia: precio o disponibilidad");
+  if (input.priceCents !== undefined && (!Number.isInteger(input.priceCents) || input.priceCents < 0 || input.priceCents > 100_000)) throw new Error("Precio no válido en céntimos enteros");
+  const item = state.menu.find((m) => sameLocal(user, m) && m.id === input.itemId);
+  if (!item) throw new Error("Plato no encontrado en este local");
+  if (input.priceCents === item.priceCents && input.available === undefined) throw new Error("Ese ya es el precio actual");
+  if (input.available === item.available && input.priceCents === undefined) throw new Error("Esa ya es la disponibilidad actual");
+  const proposal: MenuChangeProposal = { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, actorId: user.id, itemId: item.id, itemName: item.name.es, reason: input.reason.trim(), oldPriceCents: item.priceCents, newPriceCents: input.priceCents, oldAvailable: item.available, newAvailable: input.available, status: "pendiente", createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 24 * 3600_000).toISOString() };
+  state.proposals.push(proposal);
+  audit(state, user, "mcp_propuesta_carta", `${item.name.es}: precio ${item.priceCents}→${input.priceCents ?? item.priceCents} céntimos, disponible ${item.available}→${input.available ?? item.available} · ${proposal.reason} · propuesta ${proposal.id}`, now);
+  return proposal;
+}
+export function confirmMenuChangeInState(state: State, user: User, proposalId: string, confirmation: string, now = new Date()): MenuChangeProposal {
+  requireManager(user);
+  if (confirmation !== "CONFIRMO") throw new Error("Falta confirmación explícita: escribe CONFIRMO tras enseñar el cambio al gerente");
+  const proposal = state.proposals.find((x) => sameLocal(user, x) && x.id === proposalId);
+  if (!proposal) throw new Error("Propuesta no encontrada en este local");
+  if (proposal.status !== "pendiente") throw new Error(`La propuesta ya está ${proposal.status}`);
+  if (proposal.expiresAt < now.toISOString()) throw new Error("La propuesta caducó: propón el cambio otra vez");
+  const item = state.menu.find((m) => sameLocal(user, m) && m.id === proposal.itemId);
+  if (!item) throw new Error("Plato no encontrado en este local");
+  if (item.priceCents !== proposal.oldPriceCents || item.available !== proposal.oldAvailable) throw new Error("La carta cambió desde la propuesta: propón el cambio otra vez con el valor actual");
+  if (proposal.newPriceCents !== undefined) item.priceCents = proposal.newPriceCents;
+  if (proposal.newAvailable !== undefined) item.available = proposal.newAvailable;
+  proposal.status = "aplicada"; proposal.resolvedAt = now.toISOString(); proposal.resolvedBy = user.id;
+  audit(state, user, "mcp_cambio_carta", `${item.name.es}: precio ${proposal.oldPriceCents}→${item.priceCents} céntimos, disponible ${proposal.oldAvailable}→${item.available} · ${proposal.reason} · propuesta ${proposal.id}`, now);
+  return proposal;
+}
+export function rejectMenuChangeInState(state: State, user: User, proposalId: string, now = new Date()): MenuChangeProposal {
+  requireManager(user);
+  const proposal = state.proposals.find((x) => sameLocal(user, x) && x.id === proposalId);
+  if (!proposal) throw new Error("Propuesta no encontrada en este local");
+  if (proposal.status !== "pendiente") throw new Error(`La propuesta ya está ${proposal.status}`);
+  proposal.status = "rechazada"; proposal.resolvedAt = now.toISOString(); proposal.resolvedBy = user.id;
+  audit(state, user, "mcp_propuesta_rechazada", `${proposal.itemName} · propuesta ${proposal.id}`, now);
+  return proposal;
+}
+export function recordAuditInState(state: State, user: User, type: string, detail: string) { audit(state, user, type, detail); }
+
 export interface Store {
   userById(id: string): Promise<User | null>; userByEmail(email: string): Promise<User | null>;
   menu(user: User): Promise<MenuItem[]>; createOrder(user: User, input: CreateOrderInput): Promise<Order>;
@@ -260,6 +318,11 @@ export interface Store {
   staff(user: User): Promise<ReturnType<typeof staffView>>; clock(user: User, input: { action: ClockEvent["action"]; station?: string }): Promise<ClockEvent>;
   cash(user: User): Promise<ReturnType<typeof cashView>>; openCash(user: User, floatCents: number): Promise<CashSession>; closeCash(user: User, countedCents: number): Promise<CashSession>;
   audits(user: User): Promise<AuditEvent[]>;
+  salesSummary(user: User, date?: string): Promise<ReturnType<typeof salesSummaryInState>>;
+  proposeMenuChange(user: User, input: Parameters<typeof proposeMenuChangeInState>[2]): Promise<MenuChangeProposal>;
+  confirmMenuChange(user: User, proposalId: string, confirmation: string): Promise<MenuChangeProposal>;
+  rejectMenuChange(user: User, proposalId: string): Promise<MenuChangeProposal>;
+  recordAudit(user: User, type: string, detail: string): Promise<void>;
 }
 export class MemoryStore implements Store {
   state: State = seedState();
@@ -277,4 +340,9 @@ export class MemoryStore implements Store {
   async openCash(user: User, floatCents: number) { return openCashInState(this.state, user, floatCents); }
   async closeCash(user: User, countedCents: number) { return closeCashInState(this.state, user, countedCents); }
   async audits(user: User) { requireCan(user, "audit:read"); return this.state.audits.filter((a) => sameLocal(user, a)).slice().reverse(); }
+  async salesSummary(user: User, date?: string) { return salesSummaryInState(this.state, user, date); }
+  async proposeMenuChange(user: User, input: Parameters<typeof proposeMenuChangeInState>[2]) { return proposeMenuChangeInState(this.state, user, input); }
+  async confirmMenuChange(user: User, proposalId: string, confirmation: string) { return confirmMenuChangeInState(this.state, user, proposalId, confirmation); }
+  async rejectMenuChange(user: User, proposalId: string) { return rejectMenuChangeInState(this.state, user, proposalId); }
+  async recordAudit(user: User, type: string, detail: string) { recordAuditInState(this.state, user, type, detail); }
 }
