@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { DemoStation } from "@/lib/demo3d";
+import type { DemoLaneId, DemoOrderBox, DemoStation } from "@/lib/demo3d";
 
 export type Person = ReturnType<typeof makePerson>;
 export const COLORS = [0x2563eb, 0xdc2626, 0x16a34a, 0x9333ea, 0xea580c, 0x0891b2, 0xdb2777, 0x65a30d];
@@ -7,7 +7,12 @@ export const WAIT_SPOTS = [
   [-2.6, 2.6], [-1.0, 3.3], [0.6, 2.5], [2.2, 3.3],
   [3.5, 1.8], [-3.4, 0.8], [-1.6, 1.1], [1.2, 1.0],
 ].map(([x, z]) => new THREE.Vector3(x, 0, z));
-export const TABLES = [[4.7, 1.1], [7.0, 1.0], [4.8, 3.8], [7.1, 3.8]];
+export const TABLES = [
+  [1.2, 0.7], [3.5, 0.7], [5.8, 0.7],
+  [1.2, 2.9], [3.5, 2.9], [5.8, 2.9], [7.8, 2.8],
+  [1.2, 5.0], [3.5, 5.0], [5.8, 5.0], [7.6, 4.8],
+];
+export const TABLE_CAPACITY = [2, 4, 4, 4, 6, 4, 2, 2, 4, 6, 2];
 export const STATION_X: Record<DemoStation, number> = { parrilla: -6.4, montaje: -3.9, fritos: -0.7 };
 export const ASSEMBLY = new THREE.Vector3(1.55, 0, -5.5);
 export const PASS_BEHIND = new THREE.Vector3(2.8, 0, -5.05);
@@ -191,10 +196,19 @@ export function buildRestaurant(scene: THREE.Scene) {
   const drinkSign = textSprite("BEBIDAS · SÍRVETE", 0.95, "#dc2626");
   drinkSign.position.set(8.25, 2.55, -0.9); root.add(drinkSign);
 
-  TABLES.forEach(([x, z]) => {
-    cylinder(root, 0.72, 0.12, [x, 0.78, z], 0xffffff);
+  TABLES.forEach(([x, z], tableIndex) => {
+    const capacity = TABLE_CAPACITY[tableIndex];
+    const radius = capacity >= 6 ? 0.92 : capacity >= 4 ? 0.74 : 0.56;
+    cylinder(root, radius, 0.12, [x, 0.78, z], 0xffffff);
     cylinder(root, 0.09, 0.75, [x, 0.38, z], 0x92400e);
-    [[-0.95, 0], [0.95, 0], [0, -0.95], [0, 0.95]].forEach(([dx, dz]) => {
+    const chairSpots = capacity >= 6
+      ? [[-1.05, 0], [1.05, 0], [-0.55, -1.0], [0.55, -1.0], [-0.55, 1.0], [0.55, 1.0]]
+      : capacity >= 4
+        ? [[-0.95, 0], [0.95, 0], [0, -0.95], [0, 0.95]]
+        : [[0, -0.82], [0, 0.82]];
+    const tableSign = textSprite(`${tableIndex + 1} · ${capacity}`, 0.42, "#ffffff", "#21160a");
+    tableSign.position.set(x, 1.28, z); root.add(tableSign);
+    chairSpots.forEach(([dx, dz]) => {
       box(root, [0.52, 0.12, 0.52], [x + dx, 0.48, z + dz], 0xf59e0b);
       const backX = dx === 0 ? x : x + dx + Math.sign(dx) * 0.27;
       const backZ = dz === 0 ? z : z + dz + Math.sign(dz) * 0.27;
@@ -406,4 +420,66 @@ export function createTableProps(scene: THREE.Scene) {
     dirty.visible = false; scene.add(dirty); return dirty;
   });
   return { tableFood, tableDirtyProps };
+}
+
+export function createDispenser<ActorType extends { order?: { code: string }; allergy: boolean }>(
+  scene: THREE.Scene,
+  laneLabels: Record<string, string>,
+  laneCapacity: number,
+) {
+  // Dispensador con carriles entre cocina y pedidos TPV
+  const LANE_X: Record<DemoLaneId, number> = { hamburguesas: 0.85, ensalada: 1.85, patatas: 2.85, croquetas: 3.85 };
+  const laneQueues: Record<DemoLaneId, { actor: ActorType; box: DemoOrderBox & { state: "cocina" | "carril" | "bandeja" } }[]> = {
+    hamburguesas: [], ensalada: [], patatas: [], croquetas: [],
+  };
+  {
+    box(scene, [4.35, 0.16, 2.15], [2.35, 1.02, -4.35], 0x334155);
+    box(scene, [4.35, 0.85, 0.14], [2.35, 0.55, -3.35], 0x475569);
+    (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
+      const x = LANE_X[lane];
+      const rail = box(scene, [0.78, 0.07, 1.95], [x, 1.18, -4.35], 0x94a3b8);
+      rail.rotation.x = 0.07;
+      [-0.42, 0.42].forEach((dx) => {
+        const guide = box(scene, [0.05, 0.34, 1.95], [x + dx, 1.34, -4.35], 0xe2e8f0);
+        guide.rotation.x = 0.07;
+      });
+      for (let i = 0; i < 6; i++) {
+        const roller = cylinder(scene, 0.045, 0.72, [x, 1.24 - i * 0.018, -5.15 + i * 0.32], 0xcbd5e1);
+        roller.rotation.z = Math.PI / 2;
+      }
+      const sign = textSprite(laneLabels[lane].toUpperCase(), 0.58, lane === "hamburguesas" ? "#991b1b" : lane === "ensalada" ? "#166534" : "#ea580c");
+      sign.position.set(x, 2.02, -3.55); scene.add(sign);
+    });
+    const dispenserSign = textSprite("DISPENSADOR · CARRILES", 0.92, "#21160a", "#fbbf24");
+    dispenserSign.position.set(2.35, 2.48, -4.35); scene.add(dispenserSign);
+  }
+  const laneBoxMeshes: Record<DemoLaneId, { group: THREE.Group; label: THREE.Sprite }[]> = {
+    hamburguesas: [], ensalada: [], patatas: [], croquetas: [],
+  };
+  (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
+    for (let i = 0; i < laneCapacity; i++) {
+      const group = new THREE.Group();
+      const color = lane === "hamburguesas" ? 0xf59e0b : lane === "ensalada" ? 0x86efac : lane === "patatas" ? 0xdc2626 : 0xd6a35c;
+      box(group, [0.58, 0.3, 0.44], [0, 0, 0], color);
+      box(group, [0.5, 0.2, 0.03], [0, 0.01, 0.24], 0xffffff);
+      const label = textSprite("", 0.46, "#ffffff", "#21160a");
+      label.position.set(0, 0.42, 0.1); group.add(label);
+      group.position.set(LANE_X[lane], 1.42 - i * 0.025, -3.72 - i * 0.34);
+      group.visible = false; scene.add(group);
+      laneBoxMeshes[lane].push({ group, label });
+    }
+  });
+  const refreshLaneVisuals = () => {
+    (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
+      laneBoxMeshes[lane].forEach((mesh, index) => {
+        const entry = laneQueues[lane][index];
+        mesh.group.visible = Boolean(entry);
+        if (entry) {
+          const text = `${entry.actor.order!.code} ${entry.box.position}/${entry.box.total}`;
+          setLabel(mesh.label, text, entry.actor.allergy ? "#7c3aed" : "#ffffff", entry.actor.allergy ? "#ffffff" : "#21160a");
+        }
+      });
+    });
+  };
+  return { LANE_X, laneQueues, refreshLaneVisuals };
 }

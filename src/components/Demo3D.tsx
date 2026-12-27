@@ -14,8 +14,8 @@ import {
   type DemoLogEvent, type DemoLogSummary, type DemoSupply, type DemoSupplyId,
 } from "@/lib/demo3d";
 import {
-  ASSEMBLY, CAJA_HOME, COLORS, PASS_BEHIND, PICKUP_SPOTS, STATION_X, TABLES, WAIT_SPOTS,
-  box, buildRestaurant, createBurgerDetail, createTableProps, cylinder, makeMonitor, makePerson, material, setLabel, textSprite, type Person,
+  ASSEMBLY, CAJA_HOME, COLORS, PASS_BEHIND, PICKUP_SPOTS, STATION_X, TABLES, TABLE_CAPACITY, WAIT_SPOTS,
+  box, buildRestaurant, createBurgerDetail, createDispenser, createTableProps, cylinder, makeMonitor, makePerson, material, setLabel, textSprite, type Person,
 } from "./demo3d-scene";
 import { Demo3DPanel, type CameraMode, type DemandMode, type OrderStatus, type PanelState } from "./demo3d-panel";
 import { createDemoLog } from "./demo3d-log";
@@ -182,61 +182,7 @@ export default function Demo3D() {
       tray.visible = false; scene.add(tray); return tray;
     });
 
-    // Dispensador con carriles entre cocina y pedidos TPV
-    const LANE_X: Record<DemoLaneId, number> = { hamburguesas: 0.85, ensalada: 1.85, patatas: 2.85, croquetas: 3.85 };
-    const laneQueues: Record<DemoLaneId, { actor: Actor; box: Actor["boxes"][number] }[]> = {
-      hamburguesas: [], ensalada: [], patatas: [], croquetas: [],
-    };
-    {
-      box(scene, [4.35, 0.16, 2.15], [2.35, 1.02, -4.35], 0x334155);
-      box(scene, [4.35, 0.85, 0.14], [2.35, 0.55, -3.35], 0x475569);
-      (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
-        const x = LANE_X[lane];
-        const rail = box(scene, [0.78, 0.07, 1.95], [x, 1.18, -4.35], 0x94a3b8);
-        rail.rotation.x = 0.07;
-        [-0.42, 0.42].forEach((dx) => {
-          const guide = box(scene, [0.05, 0.34, 1.95], [x + dx, 1.34, -4.35], 0xe2e8f0);
-          guide.rotation.x = 0.07;
-        });
-        for (let i = 0; i < 6; i++) {
-          const roller = cylinder(scene, 0.045, 0.72, [x, 1.24 - i * 0.018, -5.15 + i * 0.32], 0xcbd5e1);
-          roller.rotation.z = Math.PI / 2;
-        }
-        const sign = textSprite(LANE_LABELS[lane].toUpperCase(), 0.58, lane === "hamburguesas" ? "#991b1b" : lane === "ensalada" ? "#166534" : "#ea580c");
-        sign.position.set(x, 2.02, -3.55); scene.add(sign);
-      });
-      const dispenserSign = textSprite("DISPENSADOR · CARRILES", 0.92, "#21160a", "#fbbf24");
-      dispenserSign.position.set(2.35, 2.48, -4.35); scene.add(dispenserSign);
-    }
-    const laneBoxMeshes: Record<DemoLaneId, { group: THREE.Group; label: THREE.Sprite }[]> = {
-      hamburguesas: [], ensalada: [], patatas: [], croquetas: [],
-    };
-    (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
-      for (let i = 0; i < LANE_CAPACITY; i++) {
-        const group = new THREE.Group();
-        const color = lane === "hamburguesas" ? 0xf59e0b : lane === "ensalada" ? 0x86efac : lane === "patatas" ? 0xdc2626 : 0xd6a35c;
-        box(group, [0.58, 0.3, 0.44], [0, 0, 0], color);
-        box(group, [0.5, 0.2, 0.03], [0, 0.01, 0.24], 0xffffff);
-        const label = textSprite("", 0.46, "#ffffff", "#21160a");
-        label.position.set(0, 0.42, 0.1); group.add(label);
-        group.position.set(LANE_X[lane], 1.42 - i * 0.025, -3.72 - i * 0.34);
-        group.visible = false; scene.add(group);
-        laneBoxMeshes[lane].push({ group, label });
-      }
-    });
-    const refreshLaneVisuals = () => {
-      (Object.keys(LANE_X) as DemoLaneId[]).forEach((lane) => {
-        laneBoxMeshes[lane].forEach((mesh, index) => {
-          const entry = laneQueues[lane][index];
-          mesh.group.visible = Boolean(entry);
-          if (entry) {
-            const text = `${entry.actor.order!.code} ${entry.box.position}/${entry.box.total}`;
-            setLabel(mesh.label, text, entry.actor.allergy ? "#7c3aed" : "#ffffff", entry.actor.allergy ? "#ffffff" : "#21160a");
-          }
-        });
-      });
-    };
-
+    const { LANE_X, laneQueues, refreshLaneVisuals } = createDispenser<Actor>(scene, LANE_LABELS, LANE_CAPACITY);
     const refreshBurgerDetail = createBurgerDetail(scene, () => actors, () => elapsed, (detail, type) => pushLog(detail, type), assemblyStepLabel);
     const workerDefs: { role: Worker["role"]; name: string; home: THREE.Vector3; color: number }[] = [
       { role: "parrilla", name: "Parrilla", home: new THREE.Vector3(STATION_X.parrilla, 0, -5.5), color: 0x991b1b },
@@ -371,7 +317,7 @@ export default function Demo3D() {
     const observer = new ResizeObserver(resize); observer.observe(mount);
 
     let dragging = false; let lastX = 0; let lastY = 0;
-    let yaw = 0.72; let pitch = 0.72; let distance = 23;
+    let yaw = 0.72; let pitch = 0.72; let distance = 26;
     const pointerDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastY = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); };
     const pointerMove = (e: PointerEvent) => {
       if (!dragging) return;
@@ -521,7 +467,10 @@ export default function Demo3D() {
     };
     const reserveTable = (actor: Actor): boolean => {
       if (!actor.eatAtTable || actor.tableIndex !== undefined) return actor.tableIndex !== undefined;
-      const freeTable = TABLES.findIndex((_, i) => !tableTakenBy.has(i) && !tableDirty.has(i));
+      const freeTable = TABLES
+        .map((_, i) => i)
+        .filter((i) => !tableTakenBy.has(i) && !tableDirty.has(i) && TABLE_CAPACITY[i] >= actor.partySize)
+        .sort((a, b) => TABLE_CAPACITY[a] - TABLE_CAPACITY[b])[0] ?? -1;
       if (freeTable < 0) return false;
       tableTakenBy.set(freeTable, actor.id);
       actor.tableIndex = freeTable;
@@ -577,7 +526,7 @@ export default function Demo3D() {
     const clock = new THREE.Clock();
     let raf = 0;
     const desiredCamera = new THREE.Vector3();
-    const lookAt = new THREE.Vector3(0, 0.8, -0.6);
+    const lookAt = new THREE.Vector3(0.4, 0.8, 0.1);
 
     const tick = () => {
       raf = requestAnimationFrame(tick);
@@ -989,6 +938,16 @@ export default function Demo3D() {
           const lowSala = lowSupplies(supplies).filter((supply) =>
             (supply.place === "bebidas" || supply.place === "sala") && supply.warehouse > 0);
           if (cleaner.state === "libre") {
+            const waitingAssembly = actors.find((a) => a.status === "montando");
+            const cashierBusy = cajaQueue.some((a) => a.phase === "pide") || cashier.state.includes("descanso") || cashier.state.includes("Descanso");
+            if (waitingAssembly && cashierBusy && !spill && tableDirty.size < 2) {
+              cleaner.actor = waitingAssembly; cleaner.assemblyTaken = 0;
+              cleaner.helping = "montador pedidos"; demoLog.noteHelpMove();
+              cleaner.state = "aDispensadorSala"; cleaner.job = `Montar bandeja ${waitingAssembly.order?.code}`;
+              setPath(cleaner, [v(4.85, 4.65), v(4.85, -2.95), v(2.35, -2.95)]);
+              event = `TPV ocupado en caja: sala polivalente monta la bandeja ${waitingAssembly.order?.code} en el dispensador`;
+              pushLog(event, "personal");
+            } else
             if (spill.visible) {
               cleaner.state = "aDerrame"; cleaner.job = "Derrame en sala";
               setPath(cleaner, [v(2.6, 2.85)]);
@@ -1131,6 +1090,42 @@ export default function Demo3D() {
               setPath(cleaner, [v(2.9, 4.65)]);
               event = "Sala vuelve del descanso";
             }
+          } else if (cleaner.state === "aDispensadorSala" && atPathEnd(cleaner)) {
+            cleaner.state = "montaBandejaSala"; cleaner.timer = 0; cleaner.tray.visible = true;
+            cleaner.tray.scale.setScalar(1.25); cleaner.group.rotation.y = Math.PI;
+            setLabel(cleaner.label, `MONTANDO ${cleaner.actor?.order?.code ?? ""}`, "#16a34a");
+          } else if (cleaner.state === "montaBandejaSala" && cleaner.actor) {
+            cleaner.group.rotation.y = Math.PI;
+            cleaner.timer += dt;
+            cleaner.actor.assemblyRemaining = Math.max(0, cleaner.actor.assemblyRemaining - dt);
+            const shouldTake = Math.min(cleaner.actor.boxes.length, Math.floor(cleaner.timer / 14));
+            while (cleaner.assemblyTaken < shouldTake) {
+              const box = cleaner.actor.boxes[cleaner.assemblyTaken];
+              const queue = laneQueues[box.lane];
+              const index = queue.findIndex((entry) => entry.box.id === box.id);
+              if (index < 0) break;
+              queue.splice(index, 1); box.state = "bandeja"; cleaner.assemblyTaken += 1;
+              cleaner.group.position.x = LANE_X[box.lane];
+              setLabel(cleaner.label, `MONTANDO ${cleaner.actor.order!.code} ${cleaner.assemblyTaken}/${cleaner.actor.boxes.length}`, "#16a34a");
+              refreshLaneVisuals();
+              event = `Sala montadora coge del carril ${LANE_LABELS[box.lane].toLowerCase()}: ${boxLabelText(cleaner.actor.order!.code, box)}`;
+              pushLog(event, "dispensador");
+            }
+            if (cleaner.assemblyTaken >= cleaner.actor.boxes.length && cleaner.timer >= cleaner.actor.boxes.length * 14 + 18) {
+              consumeSupplies(supplies, {
+                servilletas: Math.min(cleaner.actor.partySize * 2, supplyById(supplies, "servilletas").station),
+                salsas: Math.min(cleaner.actor.partySize, supplyById(supplies, "salsas").station),
+              });
+              cleaner.actor.status = "listo";
+              setLabel(cleaner.actor.label, cleaner.actor.order!.code, "#16a34a");
+              event = `Sala añade servilletas/salsas y llama ${cleaner.actor.order!.code}: bandeja lista en el pase`;
+              pushLog(event, "dispensador");
+              cleaner.actor = undefined; cleaner.tray.visible = false; cleaner.tray.scale.setScalar(1);
+              cleaner.helping = undefined; cleaner.job = undefined;
+              setLabel(cleaner.label, cleaner.name, "#ffffff", "#21160a");
+              cleaner.state = "vuelveSala";
+              setPath(cleaner, [v(4.85, -2.95), v(4.85, 4.65), v(2.9, 4.65)]);
+            }
           } else if (cleaner.state === "vuelveSala" && atPathEnd(cleaner)) {
             cleaner.state = "libre";
           }
@@ -1162,12 +1157,15 @@ export default function Demo3D() {
             }
           } else if (cashier.state === "aDispensadorTPV" && atPathEnd(cashier)) {
             cashier.state = "montaBandeja"; cashier.timer = 0; cashier.tray.visible = true;
+            cashier.tray.scale.setScalar(1.25);
             cashier.group.rotation.y = Math.PI;
+            setLabel(cashier.label, `MONTANDO ${cashier.actor?.order?.code ?? ""}`, "#2563eb");
+            event = `Montador TPV en el dispensador: bandeja vacía para ${cashier.actor?.order?.code}, coge cajas por carriles`;
           } else if (cashier.state === "montaBandeja" && cashier.actor) {
             cashier.group.rotation.y = Math.PI;
             cashier.timer += dt;
             cashier.actor.assemblyRemaining = Math.max(0, cashier.actor.assemblyRemaining - dt);
-            const shouldTake = Math.min(cashier.actor.boxes.length, Math.floor(cashier.timer / 9));
+            const shouldTake = Math.min(cashier.actor.boxes.length, Math.floor(cashier.timer / 14));
             while (cashier.assemblyTaken < shouldTake) {
               const box = cashier.actor.boxes[cashier.assemblyTaken];
               const queue = laneQueues[box.lane];
@@ -1179,15 +1177,25 @@ export default function Demo3D() {
               queue.splice(index, 1);
               box.state = "bandeja";
               cashier.assemblyTaken += 1;
+              cashier.group.position.x = LANE_X[box.lane];
+              cashier.tray.scale.setScalar(1.25 + cashier.assemblyTaken * 0.08);
+              setLabel(cashier.label, `MONTANDO ${cashier.actor.order!.code} ${cashier.assemblyTaken}/${cashier.actor.boxes.length}`, "#2563eb");
               refreshLaneVisuals();
-              event = `TPV coge del carril ${LANE_LABELS[box.lane].toLowerCase()}: ${boxLabelText(cashier.actor.order!.code, box)}`;
+              event = `Montador TPV coge del carril ${LANE_LABELS[box.lane].toLowerCase()} y pone en bandeja: ${boxLabelText(cashier.actor.order!.code, box)} (${cashier.assemblyTaken}/${cashier.actor.boxes.length})`;
+              pushLog(event, "dispensador");
             }
-            if (cashier.assemblyTaken >= cashier.actor.boxes.length && cashier.timer >= cashier.actor.boxes.length * 9 + 12) {
+            if (cashier.assemblyTaken >= cashier.actor.boxes.length && cashier.timer >= cashier.actor.boxes.length * 14 + 18) {
+              consumeSupplies(supplies, {
+                servilletas: Math.min(cashier.actor.partySize * 2, supplyById(supplies, "servilletas").station),
+                salsas: Math.min(cashier.actor.partySize, supplyById(supplies, "salsas").station),
+              });
               cashier.actor.status = "listo";
               setLabel(cashier.actor.label, cashier.actor.order!.code, "#16a34a");
               cashier.state = "aEntregar"; cashier.timer = 0;
               setPath(cashier, [v(4.85, -2.95), v(4.85, -2.3), v(3.55, -2.3)]);
-              event = `${cashier.actor.order!.code} bandeja montada con ${cashier.actor.boxes.length} cajas etiquetadas · LISTO en el monitor`;
+              setLabel(cashier.label, `¡${cashier.actor.order!.code} LISTO!`, "#16a34a");
+              event = `Montador TPV añade servilletas y salsas, llama ${cashier.actor.order!.code}: bandeja montada con ${cashier.actor.boxes.length} cajas etiquetadas · LISTO en el monitor`;
+              pushLog(event, "dispensador");
             }
           } else if (cashier.state === "aPase" && atPathEnd(cashier)) {
             cashier.timer += dt;
@@ -1205,6 +1213,8 @@ export default function Demo3D() {
               cashier.timer += dt;
               if (cashier.timer > 8) {
                 cashier.tray.visible = false;
+                cashier.tray.scale.setScalar(1);
+                setLabel(cashier.label, cashier.name, "#ffffff", "#21160a");
                 customer.cup.visible = false;
                 customer.label.visible = false;
                 customer.status = "entregado"; customer.deliveredAt = elapsed;
@@ -1478,7 +1488,13 @@ export default function Demo3D() {
               const step = assemblyTask ? assemblyStepLabel(assemblyTask, assemblyActor?.allergy ?? false) : "esperando";
               return `Parrilla: ${grill.length ? grill.join(" · ") : "sin carne"} | Montaje ${assemblyActor?.order?.code ?? ""}: ${step}`;
             })(),
-            cashier: cashier.state === "caja" ? "En pedidos TPV" : cashier.state === "entregando" ? "Entregando pedido" : cashier.state === "montaBandeja" ? "Montando bandeja en dispensador" : cashier.state === "arqueo" ? "Haciendo arqueo" : cashier.state.includes("descanso") || cashier.state.includes("Descanso") ? "De descanso" : "Va / vuelve de recogida",
+            cashier: cashier.state === "montaBandeja" && cashier.actor
+              ? `Montador TPV: ${cashier.actor.order!.code} · ${cashier.assemblyTaken}/${cashier.actor.boxes.length} cajas en bandeja`
+              : cleaner.state === "montaBandejaSala" && cleaner.actor
+                ? `Sala montadora: ${cleaner.actor.order!.code} · ${cleaner.assemblyTaken}/${cleaner.actor.boxes.length} cajas`
+                : actors.some((a) => a.status === "montando")
+                  ? `Cola dispensador: ${actors.filter((a) => a.status === "montando").map((a) => a.order?.code).join(", ")} esperando montador`
+                  : cashier.state === "caja" ? "En pedidos TPV" : cashier.state === "entregando" ? "Entregando pedido" : cashier.state === "arqueo" ? "Haciendo arqueo" : cashier.state.includes("descanso") || cashier.state.includes("Descanso") ? "De descanso" : "Va / vuelve de recogida",
             stations: (["parrilla", "montaje", "fritos"] as DemoStation[]).map((station) => {
               const worker = workers.find((w) => w.role === station)!;
               return {
@@ -1508,7 +1524,7 @@ export default function Demo3D() {
       const mode = controlsRef.current.cameraMode;
       if (mode === "auto") {
         const angle = elapsed * 0.008 + 0.7;
-        desiredCamera.set(Math.sin(angle) * 20, 12.5, Math.cos(angle) * 20);
+        desiredCamera.set(Math.sin(angle) * 23, 14, Math.cos(angle) * 23);
         lookAt.lerp(new THREE.Vector3(0, 0.8, -0.6), 0.04);
       } else if (mode === "quiosco") {
         desiredCamera.set(-10.5, 6.5, 9.5); lookAt.lerp(new THREE.Vector3(-5.6, 1, 0.8), 0.05);
