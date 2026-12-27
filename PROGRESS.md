@@ -367,3 +367,4 @@
 - Operación del día: alertas cola/espera/stock/tareas/incidencias, previsión demanda/personal por hora, stock mínimo y tarea de pedido proveedor revisable, rentabilidad del día con supuestos editables y estado de cierre.
 - Simulación usa la planificación guardada en tenant simulación y confirma tareas allí; reset solo ese tenant.
 - Pendiente documentado sin humo: sensores reales, envío automático a proveedor, previsión con clima/eventos/histórico largo, nómina/convenio, fiscal/pago real validado.
+- Verificación final: GitHub main `d30113cae5ab31a4d5c3712b9ec377332cf419f3`; Vercel producción `dpl_AbJwTzKxSMoEz7i2CMHatPQ2wBmp` READY con alias https://kantado.vercel.app. Público: `/demo-3d` y `/planificacion` 200; API planificación 12:00-23:30 con 26 tareas en tenant demo y tenant simulación; operaciones con previsión y cierre. Tests 55/55, typecheck y build verdes. Confirmación visual WebGL final en navegador/móvil de Ángel.
