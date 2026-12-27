@@ -12,7 +12,7 @@ Demo pública: **https://kantado.vercel.app/demo-3d**
 
 Simulador 3D tipo videojuego para probar el software antes de abrir: clientes y grupos piden, cocina trabaja por estaciones, el montador TPV monta bandejas desde carriles etiquetados, sala come y se limpia, stock baja y se repone, y el panel enseña ventas de sesión, entregados, espera, cuellos de botella y **rentabilidad con sueldos, ingredientes, mermas, comisiones, alquiler y energía** con supuestos editables. Crea pedidos reales en un tenant simulación aislado y descarga registro MD/CSV/JSON.
 
-Detalle, plano, cómo probar y límites honestos: [`docs/simulador-3d.md`](docs/simulador-3d.md).
+Detalle, plano, cómo probar y límites honestos: [`docs/simulador-3d.md`](docs/simulador-3d.md). Planificación real de jornada 12:00-23:30 en `/planificacion`: [`docs/planificacion-jornada.md`](docs/planificacion-jornada.md).
 
 ## Tecnología: todo web con Next.js
 

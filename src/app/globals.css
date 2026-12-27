@@ -101,3 +101,6 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
 .demo3d-fallback strong{font-size:22px}.demo3d-fallback p{color:#5f4c36}.demo3d-fallback div{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
 .demo3d-fallback a{background:#f59e0b;color:#21160a;text-decoration:none;font-weight:900;border-radius:13px;padding:12px 14px}
 .demo3d-fallback a:last-child{background:white;border:1px solid #ead9bd}
+
+.demo3d-plan{background:#eff6ff;border:1px solid #bfdbfe;border-radius:15px;padding:10px 12px;margin:0 0 11px;display:grid;gap:6px}.demo3d-plan>span{font-size:12px;font-weight:900}.demo3d-plan p{margin:0;background:white;border-radius:9px;padding:7px 8px;font-size:12px}.demo3d-plan p small{display:block;color:#475569;margin-top:2px}.demo3d-plan p.hecha{opacity:.62}.demo3d-plan p.en\ curso{outline:2px solid #f59e0b}
+@media(max-width:700px){.demo3d-panel.closed .demo3d-plan{display:none}}

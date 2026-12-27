@@ -9,7 +9,8 @@ import {
   assemblyStepLabel, bottleneckRecommendations, classifyLogEvent, formatClock, formatEuro, formatSimClock,
   fullestBin, logToCsv, logToJson, logToMarkdown, lowSupplies, missingSupplies, orderStatusLabel,
   receiveSupplierDelivery, restockSupply, stationLabel, supplyById, taskConsumption,
-  warehouseLow, calculateProfitability, DEFAULT_PROFIT_ASSUMPTIONS, type ProfitAssumptions, type DemoBinId, type DemoBins, type DemoLaneId, type DemoOrder,
+  warehouseLow, calculateProfitability, DEFAULT_PROFIT_ASSUMPTIONS, DAY_DURATION_SECONDS, DAY_TASKS, LAST_ORDER_ELAPSED,
+  dayPhase, dayTaskState, demandFactor, formatDayClock, staffHoursUntil, staffScheduled, type DayTask, type ProfitAssumptions, type DemoBinId, type DemoBins, type DemoLaneId, type DemoOrder,
   type DemoOrderBox, type DemoStation,
   type DemoLogEvent, type DemoLogSummary, type DemoSupply, type DemoSupplyId,
 } from "@/lib/demo3d";
@@ -85,13 +86,13 @@ export default function Demo3D() {
   const [cameraMode, setCameraMode] = useState<CameraMode>("auto");
   const [panel, setPanel] = useState<PanelState>({
     salesCents: 0, served: 0, active: 0, averageSeconds: 0, orders: [], readyCodes: [],
-    event: "Equipo fichado en sus estaciones · abriendo", cashier: "En pedidos TPV", tablesFree: TABLES.length, tablesTotal: TABLES.length,
+    event: "12:00 apertura: fichaje, mise en place, APPCC, caja y sala", cashier: "En pedidos TPV", tablesFree: TABLES.length, tablesTotal: TABLES.length,
     stations: (["parrilla", "montaje", "fritos"] as DemoStation[]).map((station) => ({ station, queued: 0, working: "Libre" })),
     supplies: createDemoSupplies().map((supply) => ({ id: supply.id, label: supply.label, station: supply.station, warehouse: supply.warehouse, low: false })),
     bins: createDemoBins(), tablesDirty: 0, wasteKg: 0, cleaner: "En sala",
     temps: "Nevera 3°C · Congelador -18°C · APPCC al día", oilQuality: 100, cashCents: 0, cardCents: 0, incident: "Sin incidencias",
     lanes: (Object.keys(LANE_LABELS) as DemoLaneId[]).map((id) => ({ id, label: LANE_LABELS[id], count: 0, capacity: LANE_CAPACITY })),
-    logCount: 0, bottleneck: "Sin cuellos de botella todavía", simClock: "00:00:00",
+    logCount: 0, bottleneck: "Sin cuellos de botella todavía", simClock: "12:00:00", dayPhase: "Apertura y mise en place", dayComplete: false, staffSchedule: "Turno mañana · apertura · 5 personas", tasks: [], tasksDone: 0, tasksTotal: DAY_TASKS.length,
     staff: [], kitchenDetail: "Parrilla y montaje esperando comandas",
     profitability: calculateProfitability({ salesGrossCents: 0, cashCents: 0, cardCents: 0, onlineCents: 0, orders: 0, delivered: 0, elapsedSeconds: 1, wasteKg: 0, itemCounts: {} }, DEFAULT_PROFIT_ASSUMPTIONS),
   });
@@ -214,6 +215,7 @@ export default function Demo3D() {
 
     const { LANE_X, laneQueues, refreshLaneVisuals } = createDispenser<Actor>(scene, LANE_LABELS, LANE_CAPACITY);
     const refreshBurgerDetail = createBurgerDetail(scene, () => actors, () => elapsed, (detail, type) => pushLog(detail, type), assemblyStepLabel);
+    const workersBreakOffset = (role: Worker["role"]) => ({ parrilla: 0, montaje: 900, fritos: 1800, caja: 2700, sala: 3600 }[role]);
     const workerDefs: { role: Worker["role"]; name: string; home: THREE.Vector3; color: number }[] = [
       { role: "parrilla", name: "Parrilla", home: new THREE.Vector3(STATION_X.parrilla, 0, LAYOUT.kitchenAisleZ), color: 0x991b1b },
       { role: "montaje", name: "Montaje hamburguesas", home: new THREE.Vector3(STATION_X.montaje, 0, LAYOUT.kitchenAisleZ), color: 0xdc2626 },
@@ -226,7 +228,7 @@ export default function Demo3D() {
       person.group.position.copy(def.home);
       setLabel(person.label, def.name, "#ffffff", "#21160a");
       scene.add(person.group);
-      return { ...person, ...def, path: [], state: def.role === "caja" ? "caja" : "libre", timer: 0, idleTimer: 20 + Math.random() * 30, idleFlip: false, breakAt: 1500 + Math.random() * 1800, assemblyTaken: 0, primary: def.role };
+      return { ...person, ...def, path: [], state: def.role === "caja" ? "caja" : "libre", timer: 0, idleTimer: 20 + Math.random() * 30, idleFlip: false, breakAt: 13500 + workersBreakOffset(def.role), assemblyTaken: 0, primary: def.role };
     });
     const cashier = workers[3];
     const cleaner = workers[4];
@@ -239,7 +241,7 @@ export default function Demo3D() {
     const itemCounts: Record<string, number> = {};
     let onlineCents = 0;
     let waitTotal = 0;
-    let event = "Equipo fichado: TPV, parrilla, montaje, fritos y sala · abriendo";
+    let event = "12:00 apertura: equipo fichado, mise en place, APPCC, caja y sala";
     const supplies = createDemoSupplies();
     const bins = createDemoBins();
     let wasteKg = 0;
@@ -256,25 +258,38 @@ export default function Demo3D() {
     let kioskJamUntil = 0;
     let supplierTimer = 1500;
     let expiryTimer = 1100;
-    let onlineTimer = 260 + Math.random() * 240;
+    let onlineTimer = 900;
     let arqueoTimer = 900;
     let rotationTimer = 1800;
+    let planTasks: DayTask[] = DAY_TASKS;
+    const planTaskIds = new Map<string, string>();
+    const startedTasks = new Set<string>();
+    const finishedTasks = new Set<string>();
+    let dayClosedLogged = false;
     const profitabilityNow = () => calculateProfitability({
       salesGrossCents: salesCents, cashCents, cardCents, onlineCents,
-      orders: countedSales.size, delivered: served, elapsedSeconds: elapsed, wasteKg, itemCounts,
+      orders: countedSales.size, delivered: served, elapsedSeconds: Math.min(elapsed, DAY_DURATION_SECONDS), wasteKg, itemCounts,
+      staffHoursOverride: staffHoursUntil(elapsed),
     }, assumptionsRef.current);
     const demoLog = createDemoLog(() => ({
       elapsed, salesCents, served, profitability: profitabilityNow(), profitAssumptions: assumptionsRef.current,
       active: actors.filter((a) => a.status !== "entregado").length,
       averageWaitSeconds: served ? waitTotal / served : 0,
       dirtyTables: tableDirty.size, bins, wasteKg,
+      dayPhase: dayPhase(elapsed), dayComplete: elapsed >= DAY_DURATION_SECONDS,
+      tasksDone: planTasks.filter((task) => dayTaskState(task, elapsed) === "hecha").length,
+      tasksTotal: planTasks.length,
+      tasksCurrent: planTasks.filter((task) => dayTaskState(task, elapsed) === "en curso").map((task) => `${formatDayClock(task.start).slice(0, 5)} ${task.title} (${task.owner})`),
+      staffSchedule: `${staffScheduled(elapsed).label} · ${staffScheduled(elapsed).people} personas`,
+      cashCents, cardCents: cardCents - onlineCents, onlineCents,
+      stockFinal: supplies.map((supply) => `${supply.label}: ${supply.station} en puesto · ${supply.warehouse} en ${supply.storage}`),
     }));
     const { logEvents, pushLog, buildSummary, queueSamples } = demoLog;
     controlsRef.current.downloadLog = demoLog.downloadLog;
     controlsRef.current.copySummary = demoLog.copySummary;
     let queueSampleTimer = 0;
     let elapsed = 0;
-    let spawnTimer = 35; // primero el equipo en su estación, luego la clientela
+    let spawnTimer = 600; // 12:00 apertura y mise en place; primeros clientes 12:10
     let panelTimer = 0;
     let monitorTimer = 0;
     const actors: Actor[] = [];
@@ -358,7 +373,20 @@ export default function Demo3D() {
           : "Ha entrado un cliente";
       }
     };
-    controlsRef.current.spawn = () => spawnCustomer(false);
+    controlsRef.current.spawn = () => { if (elapsed < LAST_ORDER_ELAPSED) spawnCustomer(false); };
+    // La simulación usa la planificación guardada en el tenant simulación real.
+    void fetch("/api/simulation").then(async (response) => {
+      if (!response.ok || elapsed > 900) return;
+      const data = await response.json();
+      const realTasks = data.planning?.tasks;
+      if (!Array.isArray(realTasks) || !realTasks.length) return;
+      planTasks = realTasks.filter((task: { status?: string }) => task.status !== "cancelada").map((task: { id: string; startTime: string; durationMinutes: number; title: string; ownerLabel: string; category: string }) => {
+        const [h, m] = task.startTime.split(":").map(Number);
+        planTaskIds.set(task.id, task.id);
+        return { id: task.id, start: Math.max(0, (h - 12) * 3600 + m * 60), minutes: task.durationMinutes, title: task.title, owner: task.ownerLabel, category: task.category };
+      }).sort((a: DayTask, b: DayTask) => a.start - b.start);
+      pushLog(`Planificación cargada del tenant simulación: ${planTasks.length} tareas de 12:00 a 23:30`, "planificación");
+    }).catch(() => {});
     // Sin clientes al cargar: los 5 empleados ya están fichados en TPV, parrilla, montaje, fritos y sala.
 
     let viewportAspect = 1;
@@ -626,11 +654,15 @@ export default function Demo3D() {
         }
       } else slowFrames = Math.max(0, slowFrames - 2);
       const rawDt = Math.min(frameSeconds, 0.05);
-      const dt = controlsRef.current.paused ? 0 : rawDt * controlsRef.current.speed;
+      const totalDt = controlsRef.current.paused ? 0 : rawDt * controlsRef.current.speed;
+      const steps = Math.max(1, Math.ceil(totalDt / 5));
+      for (let step = 0; step < steps; step++) {
+      const dt = totalDt / steps;
       elapsed += dt;
 
       if (dt > 0) {
         const demand = controlsRef.current.demandMode;
+        const factor = demandFactor(elapsed);
         const activeCustomers = actors.filter((a) => a.phase !== "sale").length;
         const queuedTasks = actors.reduce((sum, a) => sum + a.tasks.filter((t) => t.state === "cola").length, 0);
         const saturated = demand === "punta"
@@ -638,28 +670,54 @@ export default function Demo3D() {
           : demand === "normal"
             ? activeCustomers >= 7 || queuedTasks >= 8
             : activeCustomers >= 5 || queuedTasks >= 5;
+        // Planificación real de la jornada: cada tarea entra y se confirma en el log.
+        for (const task of planTasks) {
+          const state = dayTaskState(task, elapsed);
+          if (state !== "pendiente" && !startedTasks.has(task.id)) {
+            startedTasks.add(task.id);
+            event = `Tarea ${formatDayClock(task.start).slice(0, 5)} · ${task.title} · responsable ${task.owner}`;
+            pushLog(event, "planificación");
+            const realId = planTaskIds.get(task.id);
+            if (realId) void fetch("/api/simulation", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "confirm-task", taskId: realId, status: "en_curso" }) }).catch(() => {});
+          }
+          if (state === "hecha" && !finishedTasks.has(task.id)) {
+            finishedTasks.add(task.id);
+            pushLog(`Tarea hecha · ${task.title} · responsable ${task.owner} · ${task.category}`, "planificación");
+            const realId = planTaskIds.get(task.id);
+            if (realId) void fetch("/api/simulation", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "confirm-task", taskId: realId, status: "hecha" }) }).catch(() => {});
+          }
+        }
+        if (elapsed >= DAY_DURATION_SECONDS && !dayClosedLogged) {
+          dayClosedLogged = true;
+          event = "23:30 cierre completo: cocina, sala, basura, stock final, caja y APPCC cerrados. Log y resumen del día disponibles.";
+          pushLog(event, "planificación");
+          pushLog(`Resumen día · ventas ${formatEuro(salesCents)} · entregados ${served} · efectivo ${formatEuro(cashCents)} · tarjeta ${formatEuro(cardCents - onlineCents)} · online ${formatEuro(onlineCents)} · mermas ${wasteKg.toFixed(2).replace(".", ",")} kg`, "caja");
+        }
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
-          if (saturated) {
+          if (!factor || elapsed >= LAST_ORDER_ELAPSED) {
+            spawnTimer = 300;
+          } else if (saturated) {
             spawnTimer = 45;
             event = demand === "punta"
               ? "Hora punta: restaurante lleno, la entrada espera a que salga gente"
               : "Capacidad controlada: cocina saturada, se frena la entrada para no colapsar";
           } else {
             spawnCustomer(false);
-            spawnTimer = demand === "punta" ? 42 + Math.random() * 38
-              : demand === "normal" ? 105 + Math.random() * 65
-              : 175 + Math.random() * 85;
+            const base = demand === "punta" ? 78 : demand === "normal" ? 150 : 245;
+            spawnTimer = (base + Math.random() * base * 0.45) / factor;
           }
         }
         onlineTimer -= dt;
         if (onlineTimer <= 0) {
-          if (saturated && demand !== "punta") {
+          if (!factor || elapsed >= LAST_ORDER_ELAPSED) {
+            onlineTimer = 600;
+          } else if (saturated && demand !== "punta") {
             onlineTimer = 180;
             event = "Online en pausa temporal: cocina saturada, no se aceptan más riders";
           } else {
             spawnCustomer(true);
-            onlineTimer = demand === "punta" ? 300 + Math.random() * 240 : 520 + Math.random() * 360;
+            onlineTimer = ((demand === "punta" ? 420 : 720) + Math.random() * 360) / factor;
           }
         }
         queueSampleTimer -= dt;
@@ -1005,7 +1063,7 @@ export default function Demo3D() {
           } else if (worker.state === "descanso") {
             worker.timer += dt;
             if (worker.timer >= 300) {
-              worker.timer = 0; worker.breakAt = elapsed + 3300 + Math.random() * 900;
+              worker.timer = 0; worker.breakAt = elapsed + 12600;
               setLabel(worker.label, worker.name, "#ffffff", "#21160a");
               worker.state = "vuelveDescanso";
               setPath(worker, [v(LAYOUT.breakRoom.x, LAYOUT.rearCorridorZ), v(worker.home.x, LAYOUT.rearCorridorZ), worker.home]);
@@ -1179,7 +1237,7 @@ export default function Demo3D() {
           } else if (cleaner.state === "descansoSala") {
             cleaner.timer += dt;
             if (cleaner.timer >= 300 || spill.visible || tableDirty.size > 1) {
-              cleaner.timer = 0; cleaner.breakAt = elapsed + 3300;
+              cleaner.timer = 0; cleaner.breakAt = elapsed + 12600;
               setLabel(cleaner.label, cleaner.name, "#ffffff", "#21160a");
               cleaner.job = undefined; cleaner.state = "vuelveSala";
               setPath(cleaner, [v(LAYOUT.cleanerHome.x, LAYOUT.cleanerHome.z)]);
@@ -1385,7 +1443,7 @@ export default function Demo3D() {
           } else if (cashier.state === "descansoCaja") {
             cashier.timer += dt;
             if (cashier.timer >= 300) {
-              cashier.timer = 0; cashier.breakAt = elapsed + 3300;
+              cashier.timer = 0; cashier.breakAt = elapsed + 12600;
               setLabel(cashier.label, cashier.name, "#ffffff", "#21160a");
               cashier.state = "vuelveCaja";
               setPath(cashier, [v(LAYOUT.breakRoom.x, LAYOUT.rearCorridorZ), v(LAYOUT.staffDoorEastX, LAYOUT.counterStaffZ), CAJA_HOME]);
@@ -1590,7 +1648,10 @@ export default function Demo3D() {
             lanes: (Object.keys(LANE_LABELS) as DemoLaneId[]).map((id) => ({ id, label: LANE_LABELS[id], count: laneQueues[id].length, capacity: LANE_CAPACITY })),
             logCount: logEvents.length,
             bottleneck: bottleneckRecommendations(buildSummary())[0],
-            simClock: formatSimClock(elapsed),
+            simClock: formatDayClock(elapsed), dayPhase: dayPhase(elapsed), dayComplete: elapsed >= DAY_DURATION_SECONDS,
+            staffSchedule: `${staffScheduled(elapsed).label} · ${staffScheduled(elapsed).people} personas · ${staffHoursUntil(elapsed).toFixed(1).replace(".", ",")} h personal acumuladas`,
+            tasksDone: planTasks.filter((task) => dayTaskState(task, elapsed) === "hecha").length, tasksTotal: planTasks.length,
+            tasks: planTasks.filter((task) => dayTaskState(task, elapsed) !== "hecha").slice(0, 6).map((task) => ({ time: formatDayClock(task.start).slice(0, 5), title: task.title, owner: task.owner, category: task.category, state: dayTaskState(task, elapsed) })),
             staff: workers.map((worker) => `${worker.name} · principal ${worker.primary}${worker.helping ? ` → ayuda ${worker.helping}` : ""} · ${worker.state}`),
             kitchenDetail: (() => {
               const grill = actors.flatMap((a) => a.tasks.filter((t) => t.station === "parrilla" && t.state === "haciendo").map((t) => `${a.order?.code ?? ""} carne ${Math.round((1 - t.remaining / t.total) * 100)}%`));
@@ -1632,6 +1693,7 @@ export default function Demo3D() {
         }
       }
 
+} // pasos de simulación: a 300× no se salta la jornada de golpe
       const mode = controlsRef.current.cameraMode;
       if (mode === "auto") {
         const angle = elapsed * 0.008 + 0.7;
@@ -1701,7 +1763,7 @@ export default function Demo3D() {
       <header className="demo3d-header">
         <div>
           <strong>KANTADO 3D</strong>
-          <span>Plano real · pedido oeste · recogida este · cocina lineal{qualityLabel ? ` · ${qualityLabel}` : ""}</span>
+          <span>Jornada 12:00-23:30 · planificación, picos, limpieza y cierre{qualityLabel ? ` · ${qualityLabel}` : ""}</span>
         </div>
         <a href="/">Salir</a>
       </header>

@@ -53,6 +53,14 @@ export async function POST(req: Request) {
       });
       return Response.json({ order, tenantId: SIM_TENANT_ID, simulation: true });
     }
+    if (action === "confirm-task") {
+      const user = await store().userById("admin-simulacion");
+      if (!user || user.tenantId !== SIM_TENANT_ID) throw new Error("Tenant simulación no preparado");
+      const status = body.status === "hecha" ? "hecha" : "en_curso";
+      const task = await store().confirmPlanTask(user, String(body.taskId || ""), status, "Confirmada por la simulación 3D");
+      if (task.tenantId !== SIM_TENANT_ID) throw new Error("Tarea fuera del tenant simulación");
+      return Response.json({ task, tenantId: SIM_TENANT_ID, simulation: true });
+    }
     if (action === "advance") {
       const user = await store().userById("cocina-simulacion");
       if (!user || user.tenantId !== SIM_TENANT_ID) throw new Error("Tenant simulación no preparado");

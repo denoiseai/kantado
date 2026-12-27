@@ -23,6 +23,9 @@ export type PanelState = {
   lanes: { id: DemoLaneId; label: string; count: number; capacity: number }[];
   logCount: number; bottleneck: string; simClock: string;
   staff: string[]; kitchenDetail: string; profitability: Profitability;
+  dayPhase: string; dayComplete: boolean; staffSchedule: string;
+  tasks: { time: string; title: string; owner: string; category: string; state: string }[];
+  tasksDone: number; tasksTotal: number;
 };
 
 export function Demo3DPanel(props: {
@@ -38,18 +41,24 @@ export function Demo3DPanel(props: {
   return (
     <aside className={`demo3d-panel ${panelOpen ? "open" : "closed"}`}>
       <div className="demo3d-stats">
-        <div><span>Ventas sesión</span><strong>{formatEuro(panel.salesCents)}</strong></div>
-        <div><span>Entregados sesión</span><strong>{panel.served}</strong></div>
+        <div><span>Ventas jornada</span><strong>{formatEuro(panel.salesCents)}</strong></div>
+        <div><span>Entregados jornada</span><strong>{panel.served}</strong></div>
         <div><span>En marcha</span><strong>{panel.active}</strong></div>
         <div><span>Espera media</span><strong>{panel.averageSeconds ? formatClock(panel.averageSeconds) : "—"}</strong></div>
       </div>
       {panel.readyCodes.length > 0 && (
         <p className="demo3d-ready">LISTO · ACÉRCATE: {panel.readyCodes.join(" · ")}</p>
       )}
-      <p className="demo3d-event">{panel.simClock} · {panel.event}</p>
+      <p className="demo3d-event">{panel.simClock} · {panel.dayPhase} · {panel.event}</p>
+      <section className="demo3d-plan" aria-label="Planificación jornada">
+        <strong>Planificación 12:00-23:30 · {panel.tasksDone}/{panel.tasksTotal} hechas</strong>
+        <span>{panel.staffSchedule}</span>
+        {panel.tasks.map((task) => <p key={`${task.time}-${task.title}`} className={task.state}><b>{task.time}</b> {task.title}<small>{task.owner} · {task.category} · {task.state}</small></p>)}
+        {panel.dayComplete && <p className="done"><b>Jornada cerrada.</b> Descarga el log completo MD, CSV o JSON con resumen y rentabilidad del día.</p>}
+      </section>
       <p className="demo3d-bottleneck">{panel.bottleneck}</p>
       <section className="demo3d-profit" aria-label="Rentabilidad">
-        <strong>Rentabilidad sesión · supuestos editables, no datos reales</strong>
+        <strong>Rentabilidad jornada · supuestos editables, no datos reales</strong>
         <div>
           <span>Ventas sin IVA {formatEuro(panel.profitability.netSalesCents)}</span>
           <span>Ingredientes {formatEuro(panel.profitability.ingredientCents)}</span>
@@ -59,7 +68,7 @@ export function Demo3DPanel(props: {
           <span>Alquiler/energía/consumibles {formatEuro(panel.profitability.fixedCents)}</span>
           <span>Margen bruto {formatEuro(panel.profitability.grossMarginCents)} ({panel.profitability.grossMarginPercent.toFixed(1).replace(".", ",")}%)</span>
           <span className={panel.profitability.resultCents >= 0 ? "good" : "bad"}>Resultado {formatEuro(panel.profitability.resultCents)} · {formatEuro(panel.profitability.resultPerHourCents)}/h</span>
-          <span>Proyección día {formatEuro(panel.profitability.resultPerDayCents)}</span>
+          <span>{panel.dayComplete ? "Resultado día" : "Proyección día"} {formatEuro(panel.profitability.resultPerDayCents)}</span>
           <span>Equilibrio {panel.profitability.breakEvenOrdersPerHour ? panel.profitability.breakEvenOrdersPerHour.toFixed(1).replace(".", ",") : "—"} pedidos/h · ahora {panel.profitability.ordersPerHour.toFixed(1).replace(".", ",")}/h</span>
         </div>
         <details>
@@ -176,11 +185,11 @@ export function Demo3DPanel(props: {
       <div className="demo3d-controls">
         <button type="button" onClick={() => onTogglePause()}>{paused ? "Seguir" : "Pausa"}</button>
         <button type="button" onClick={() => onSpawn()}>Nuevo cliente</button>
-        {[1, 10, 30].map((value) => (
+        {[1, 10, 30, 120, 300].map((value) => (
           <button key={value} type="button" className={speed === value ? "active" : ""} onClick={() => onSpeed(value)}>{value}×</button>
         ))}
       </div>
-      <p className="demo3d-help">Velocidad {speed}×: 1 segundo tuyo = {speed} segundos del restaurante. A 1×, la hamburguesa tarda 3:30 de verdad.</p>
+      <p className="demo3d-help">Velocidad {speed}×: 1 segundo tuyo = {speed} segundos del restaurante. Jornada completa en unos {Math.max(1, Math.round(41400 / speed))} segundos a esta velocidad.</p>
       <div className="demo3d-controls cameras">
         {([["auto", "Cámara auto"], ["general", "General"], ["quiosco", "Quiosco"], ["cocina", "Cocina"], ["recogida", "Recogida"]] as [CameraMode, string][]).map(([mode, label]) => (
           <button key={mode} type="button" className={cameraMode === mode ? "active" : ""} onClick={() => onCamera(mode)}>{label}</button>

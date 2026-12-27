@@ -7,7 +7,7 @@ export default function Personal() {
   useEffect(() => { load(); }, [load]);
   async function clock(action: string) { setError(""); const r = await fetch("/api/staff/clock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, station }) }); const d = await r.json(); if (!r.ok) setError(d.error); load(); }
   const name = (id: string) => data?.employees.find(e => e.id === id)?.name || id;
-  return <main><header className="top"><strong>KANTADO Personal</strong><a href="/">Inicio</a></header>
+  return <main><header className="top"><strong>KANTADO Personal</strong><a href="/planificacion">Planificación</a><a href="/">Inicio</a></header>
     {error && <p className="error">{error}</p>}
     <section className="card"><h2>Mi fichaje</h2>
       <label>Estación<select value={station} onChange={e => setStation(e.target.value)}>{["sala","caja","plancha","fritura","frio","barra","reparto"].map(s => <option key={s}>{s}</option>)}</select></label>

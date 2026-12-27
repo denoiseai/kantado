@@ -1,3 +1,4 @@
+import { DAY_TASKS, demandFactor } from "./demo3d";
 export type Role = "dueno" | "gerente" | "encargado" | "camarero" | "cocina" | "caja" | "quiosco";
 export type Channel = "kiosko" | "tpv";
 export type OrderStatus = "recibido" | "preparando" | "listo" | "entregado";
@@ -30,7 +31,11 @@ export interface ClockEvent { id: string; tenantId: string; localId: string; use
 export interface CashSession { id: string; tenantId: string; localId: string; openedBy: string; openedAt: string; floatCents: number; closedBy?: string; closedAt?: string; countedCents?: number; expectedCents?: number; differenceCents?: number }
 export interface AuditEvent { id: string; tenantId: string; localId: string; actorId: string; type: string; detail: string; at: string }
 export interface MenuChangeProposal { id: string; tenantId: string; localId: string; actorId: string; itemId: string; itemName: string; reason: string; oldPriceCents: number; newPriceCents?: number; oldAvailable: boolean; newAvailable?: boolean; status: "pendiente" | "aplicada" | "rechazada"; createdAt: string; expiresAt: string; resolvedAt?: string; resolvedBy?: string }
-export interface State { users: User[]; menu: MenuItem[]; ingredients: Ingredient[]; recipes: Recipe[]; orders: Order[]; shifts: Shift[]; clocks: ClockEvent[]; cash: CashSession[]; audits: AuditEvent[]; proposals: MenuChangeProposal[] }
+export type PlanTaskStatus = "pendiente" | "en_curso" | "hecha" | "incidencia" | "cancelada";
+export interface PlanSettings { id: string; tenantId: string; localId: string; openTime: string; closeTime: string; lastOrderTime: string; foodCostPercent: number; rentHourCents: number; energyHourCents: number; consumablesHourCents: number; cardCommissionPercent: number; baseOrdersPerHour: number }
+export interface DayPlanTask { id: string; tenantId: string; localId: string; date: string; templateId?: string; startTime: string; durationMinutes: number; title: string; category: string; ownerId: string; ownerLabel: string; status: PlanTaskStatus; confirmedBy?: string; confirmedAt?: string; note?: string; createdBy: string; updatedAt: string }
+export interface OperationIncident { id: string; tenantId: string; localId: string; title: string; category: string; severity: "baja" | "media" | "alta"; status: "abierta" | "resuelta"; createdBy: string; createdAt: string; resolvedBy?: string; resolvedAt?: string; note?: string }
+export interface State { users: User[]; menu: MenuItem[]; ingredients: Ingredient[]; recipes: Recipe[]; orders: Order[]; shifts: Shift[]; clocks: ClockEvent[]; cash: CashSession[]; audits: AuditEvent[]; proposals: MenuChangeProposal[]; planSettings: PlanSettings[]; planTasks: DayPlanTask[]; incidents: OperationIncident[] }
 const PASS = "kantado-demo-salt:24f982c46179d326b900143da0536d57014f208faedaa9e86d86005235eb8f2e";
 const PIN: Record<string, string> = {
   "1111": "kantado-demo-salt:94a3095a12721ec34cc65e698f9c3bc6eb55eea7f1382c091e515317d54ee16e",
@@ -99,6 +104,37 @@ export function seedShifts(now = new Date()): Shift[] {
     sim("gerente-simulacion", "09:00", "17:00", "sala"), sim("caja-simulacion", "10:00", "18:00", "caja"), sim("cocina-simulacion", "10:00", "18:00", "plancha"), sim("camarero-simulacion", "12:00", "20:00", "sala"),
   ];
 }
+export function seedPlanSettings(): PlanSettings[] {
+  const base = { openTime: "12:00", closeTime: "23:30", lastOrderTime: "23:10", foodCostPercent: 32, rentHourCents: 1200, energyHourCents: 450, consumablesHourCents: 250, cardCommissionPercent: 0.8, baseOrdersPerHour: 14 };
+  return [
+    { id: "planificacion-local-centro", tenantId: "tenant-demo", localId: "local-centro", ...base },
+    { id: "planificacion-local-simulacion", tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID, ...base },
+    { id: "planificacion-local-otro", tenantId: "tenant-otro", localId: "local-otro", ...base },
+  ];
+}
+function planOwner(tenantId: string, owner: string): { ownerId: string; ownerLabel: string } {
+  const suffix = tenantId === SIM_TENANT_ID ? "simulacion" : tenantId === "tenant-otro" ? "otro" : "demo";
+  const text = owner.toLowerCase();
+  const role = /cocina|parrilla|montaje|fritos/.test(text) ? "cocina" : /tpv|caja/.test(text) ? "caja" : /sala/.test(text) ? "camarero" : "gerente";
+  return { ownerId: `${role}-${suffix}`, ownerLabel: owner };
+}
+export function seedPlanTasks(date = new Date().toISOString().slice(0, 10)): DayPlanTask[] {
+  const locals = [
+    { tenantId: "tenant-demo", localId: "local-centro" },
+    { tenantId: SIM_TENANT_ID, localId: SIM_LOCAL_ID },
+    { tenantId: "tenant-otro", localId: "local-otro" },
+  ];
+  return locals.flatMap(({ tenantId, localId }) => DAY_TASKS.map((task) => {
+    const totalMinutes = 12 * 60 + Math.floor(task.start / 60);
+    const owner = planOwner(tenantId, task.owner);
+    return {
+      id: `tarea-${localId}-${date}-${task.id}`, tenantId, localId, date, templateId: task.id,
+      startTime: `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(totalMinutes % 60).padStart(2, "0")}`,
+      durationMinutes: task.minutes, title: task.title, category: task.category,
+      ...owner, status: "pendiente" as const, createdBy: "sistema", updatedAt: new Date().toISOString(),
+    };
+  }));
+}
 export function seedState(): State {
   return structuredClone({
     users: seedUsers,
@@ -106,9 +142,10 @@ export function seedState(): State {
     ingredients: [...seedIngredients, ...seedSimulationIngredients],
     recipes: [...seedRecipes, ...seedSimulationRecipes],
     orders: [], shifts: seedShifts(), clocks: [], cash: [], audits: [], proposals: [],
+    planSettings: seedPlanSettings(), planTasks: seedPlanTasks(), incidents: [],
   });
 }
-export type Action = "menu:read" | "order:create" | "order:read" | "order:advance" | "stock:read" | "stock:write" | "staff:read" | "cash:write" | "audit:read";
+export type Action = "menu:read" | "order:create" | "order:read" | "order:advance" | "stock:read" | "stock:write" | "staff:read" | "cash:write" | "audit:read" | "plan:read" | "plan:write" | "plan:confirm" | "ops:read";
 /** Admin de pruebas: solo el usuario semilla del tenant demo ficticio. */
 export const isDemoAdmin = (user: User) => user.id === "admin-demo" && user.tenantId === "tenant-demo" && user.role === "dueno";
 export const isSimulationAdmin = (user: User) => user.id === "admin-simulacion" && user.tenantId === SIM_TENANT_ID && user.role === "dueno";
@@ -122,6 +159,8 @@ export function can(user: User, action: Action) {
   if (action === "stock:read") return ["cocina", "caja"].includes(user.role);
   if (action === "staff:read") return user.role !== "quiosco";
   if (action === "cash:write") return user.role === "caja";
+  if (action === "plan:read" || action === "plan:confirm") return user.role !== "quiosco";
+  if (action === "ops:read") return user.role !== "quiosco";
   return false;
 }
 export function requireCan(user: User, action: Action) { if (!can(user, action)) throw new Error(`Sin permiso: ${user.role} no puede ${action}`); }
@@ -368,6 +407,8 @@ export function simulationViewInState(state: State) {
     ingredients: state.ingredients.filter((i) => i.tenantId === sim.tenantId && i.localId === sim.localId),
     cash: state.cash.filter((c) => c.tenantId === sim.tenantId && c.localId === sim.localId),
     staff: state.users.filter((u) => u.tenantId === sim.tenantId && u.localId === sim.localId).map(publicUser),
+    planning: (() => { const admin = state.users.find((u) => u.id === "admin-simulacion"); return admin ? planningViewInState(state, admin) : null; })(),
+    incidents: (state.incidents ?? []).filter((i) => i.tenantId === sim.tenantId && i.localId === sim.localId),
     // Solo tenant simulación desde el último reset: reset borra sus pedidos.
     salesCents: orders.reduce((sum, order) => sum + order.totalCents, 0),
     delivered: orders.filter((order) => order.status === "entregado").length,
@@ -383,6 +424,9 @@ export function resetSimulationInState(state: State, actor: User) {
   state.cash = state.cash.filter((x) => !isSim(x));
   state.audits = state.audits.filter((x) => !isSim(x));
   state.proposals = state.proposals.filter((x) => !isSim(x));
+  state.planTasks = [...(state.planTasks ?? []).filter((x) => !isSim(x)), ...seedPlanTasks().filter(isSim)];
+  state.incidents = (state.incidents ?? []).filter((x) => !isSim(x));
+  state.planSettings = [...(state.planSettings ?? []).filter((x) => !isSim(x)), ...seedPlanSettings().filter(isSim)];
   state.menu = [...state.menu.filter((x) => !isSim(x)), ...structuredClone(seedSimulationMenu)];
   state.ingredients = [...state.ingredients.filter((x) => !isSim(x)), ...structuredClone(seedSimulationIngredients)];
   state.recipes = [...state.recipes.filter((x) => !isSim(x)), ...structuredClone(seedSimulationRecipes)];
@@ -391,6 +435,208 @@ export function resetSimulationInState(state: State, actor: User) {
   audit(state, admin, "simulacion_reset", `Simulación reiniciada por ${actor.id}: ${removedOrders} pedidos borrados solo del tenant simulación`);
   return { removedOrders, ...simulationViewInState(state) };
 }
+
+// ---- Planificación jornada y operación diaria ----
+const validTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const minutesOf = (time: string) => { const [h, m] = time.split(":").map(Number); return h * 60 + m; };
+export function ensurePlanningInState(state: State, user: User, date = madridDate(new Date().toISOString())) {
+  state.planSettings ??= [];
+  state.planTasks ??= [];
+  state.incidents ??= [];
+  if (!state.planSettings.some((x) => sameLocal(user, x))) {
+    state.planSettings.push({ ...seedPlanSettings()[0], id: `planificacion-${user.localId}`, tenantId: user.tenantId, localId: user.localId });
+  }
+  if (!state.planTasks.some((x) => sameLocal(user, x) && x.date === date)) {
+    const seeded = seedPlanTasks(date).filter((x) => x.tenantId === user.tenantId && x.localId === user.localId);
+    if (seeded.length) state.planTasks.push(...seeded);
+    else {
+      // Tenant nuevo: misma plantilla, responsables por rol del propio local.
+      for (const task of seedPlanTasks(date).filter((x) => x.tenantId === "tenant-demo")) {
+        const owner = planOwner(user.tenantId, task.ownerLabel);
+        state.planTasks.push({ ...task, id: `tarea-${user.localId}-${date}-${task.templateId}`, tenantId: user.tenantId, localId: user.localId, ...owner });
+      }
+    }
+  }
+}
+export function planningViewInState(state: State, user: User, date = madridDate(new Date().toISOString())) {
+  requireCan(user, "plan:read");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Fecha no válida, usa AAAA-MM-DD");
+  ensurePlanningInState(state, user, date);
+  const settings = state.planSettings.find((x) => sameLocal(user, x))!;
+  const tasks = state.planTasks.filter((x) => sameLocal(user, x) && x.date === date)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.title.localeCompare(b.title));
+  const employees = state.users.filter((u) => sameLocal(user, u) && u.role !== "quiosco").map(publicUser);
+  return {
+    date, settings, tasks, employees,
+    summary: {
+      total: tasks.filter((t) => t.status !== "cancelada").length,
+      done: tasks.filter((t) => t.status === "hecha").length,
+      inProgress: tasks.filter((t) => t.status === "en_curso").length,
+      incidents: tasks.filter((t) => t.status === "incidencia").length,
+      mine: tasks.filter((t) => t.ownerId === user.id && t.status !== "hecha" && t.status !== "cancelada").length,
+    },
+    canWrite: ["dueno", "gerente", "encargado"].includes(user.role),
+    me: publicUser(user),
+  };
+}
+export function savePlanSettingsInState(state: State, user: User, input: Partial<PlanSettings>) {
+  requireCan(user, "plan:write");
+  ensurePlanningInState(state, user);
+  const settings = state.planSettings.find((x) => sameLocal(user, x))!;
+  for (const key of ["openTime", "closeTime", "lastOrderTime"] as const) {
+    if (input[key] !== undefined && !validTime(String(input[key]))) throw new Error(`Hora no válida: ${key}`);
+  }
+  const next = { ...settings, ...input, id: settings.id, tenantId: user.tenantId, localId: user.localId };
+  if (minutesOf(next.openTime) >= minutesOf(next.closeTime)) throw new Error("La apertura debe ser antes del cierre");
+  if (minutesOf(next.lastOrderTime) > minutesOf(next.closeTime)) throw new Error("Últimos pedidos no puede pasar del cierre");
+  for (const key of ["foodCostPercent", "rentHourCents", "energyHourCents", "consumablesHourCents", "cardCommissionPercent", "baseOrdersPerHour"] as const) {
+    if (!Number.isFinite(next[key]) || next[key] < 0) throw new Error(`Supuesto no válido: ${key}`);
+  }
+  Object.assign(settings, next);
+  audit(state, user, "planificacion_horario", `Jornada ${settings.openTime}-${settings.closeTime} · últimos pedidos ${settings.lastOrderTime}`);
+  return settings;
+}
+export function upsertPlanTaskInState(state: State, user: User, input: Partial<DayPlanTask> & { title: string; startTime: string }, now = new Date()) {
+  requireCan(user, "plan:write");
+  const date = input.date || madridDate(now.toISOString());
+  ensurePlanningInState(state, user, date);
+  if (!input.title?.trim()) throw new Error("La tarea necesita título");
+  if (!validTime(input.startTime)) throw new Error("Hora de tarea no válida");
+  const durationMinutes = Math.round(input.durationMinutes ?? 15);
+  if (durationMinutes < 1 || durationMinutes > 720) throw new Error("Duración no válida");
+  const owner = state.users.find((u) => sameLocal(user, u) && u.id === input.ownerId && u.role !== "quiosco");
+  if (!owner) throw new Error("Responsable no encontrado en este local");
+  const existing = input.id ? state.planTasks.find((x) => sameLocal(user, x) && x.id === input.id) : undefined;
+  if (input.id && !existing) throw new Error("Tarea no encontrada en este local");
+  const task: DayPlanTask = existing ?? {
+    id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, date,
+    startTime: input.startTime, durationMinutes, title: input.title.trim(), category: input.category?.trim() || "servicio",
+    ownerId: owner.id, ownerLabel: owner.name, status: "pendiente", createdBy: user.id, updatedAt: now.toISOString(),
+  };
+  Object.assign(task, {
+    date, startTime: input.startTime, durationMinutes, title: input.title.trim(),
+    category: input.category?.trim() || task.category, ownerId: owner.id, ownerLabel: input.ownerLabel?.trim() || owner.name,
+    status: input.status ?? task.status, note: input.note?.trim() || undefined, updatedAt: now.toISOString(),
+  });
+  if (!existing) state.planTasks.push(task);
+  audit(state, user, existing ? "planificacion_tarea_editada" : "planificacion_tarea_creada",
+    `${date} ${task.startTime} · ${task.title} · responsable ${task.ownerLabel} · ${task.category}`, now);
+  return task;
+}
+export function confirmPlanTaskInState(state: State, user: User, taskId: string, status: PlanTaskStatus, note?: string, now = new Date()) {
+  requireCan(user, "plan:confirm");
+  ensurePlanningInState(state, user);
+  const task = state.planTasks.find((x) => sameLocal(user, x) && x.id === taskId);
+  if (!task) throw new Error("Tarea no encontrada en este local");
+  const canConfirmAny = ["dueno", "gerente", "encargado"].includes(user.role);
+  if (!canConfirmAny && task.ownerId !== user.id) throw new Error("Solo el responsable o un encargado puede confirmar esta tarea");
+  if (!["pendiente", "en_curso", "hecha", "incidencia"].includes(status)) throw new Error("Estado no válido");
+  task.status = status;
+  task.confirmedBy = user.id;
+  task.confirmedAt = now.toISOString();
+  task.note = note?.trim() || task.note;
+  task.updatedAt = now.toISOString();
+  audit(state, user, "planificacion_tarea_confirmada", `${task.date} ${task.startTime} · ${task.title} · ${status} · confirma ${user.name}${task.note ? ` · ${task.note}` : ""}`, now);
+  return task;
+}
+export function createIncidentInState(state: State, user: User, input: { title: string; category?: string; severity?: OperationIncident["severity"]; note?: string }, now = new Date()) {
+  requireCan(user, "plan:confirm");
+  if (!input.title?.trim()) throw new Error("La incidencia necesita título");
+  ensurePlanningInState(state, user);
+  const incident: OperationIncident = {
+    id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId,
+    title: input.title.trim(), category: input.category?.trim() || "operación",
+    severity: input.severity ?? "media", status: "abierta", createdBy: user.id,
+    createdAt: now.toISOString(), note: input.note?.trim() || undefined,
+  };
+  state.incidents.push(incident);
+  audit(state, user, "incidencia_abierta", `${incident.title} · ${incident.category} · gravedad ${incident.severity}`, now);
+  return incident;
+}
+export function resolveIncidentInState(state: State, user: User, incidentId: string, note?: string, now = new Date()) {
+  requireCan(user, "plan:confirm");
+  const incident = (state.incidents ?? []).find((x) => sameLocal(user, x) && x.id === incidentId);
+  if (!incident) throw new Error("Incidencia no encontrada en este local");
+  incident.status = "resuelta"; incident.resolvedBy = user.id; incident.resolvedAt = now.toISOString();
+  incident.note = note?.trim() || incident.note;
+  audit(state, user, "incidencia_resuelta", `${incident.title}${incident.note ? ` · ${incident.note}` : ""}`, now);
+  return incident;
+}
+export function operationsViewInState(state: State, user: User, now = new Date()) {
+  requireCan(user, "ops:read");
+  const date = madridDate(now.toISOString());
+  const planning = planningViewInState(state, user, date);
+  const settings = planning.settings;
+  const ordersToday = state.orders.filter((o) => sameLocal(user, o) && madridDate(o.createdAt) === date);
+  const active = ordersToday.filter((o) => o.status !== "entregado");
+  const madridNow = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+  const nowMinutes = minutesOf(madridNow);
+  const openMinutes = minutesOf(settings.openTime), closeMinutes = minutesOf(settings.closeTime);
+  const elapsedHours = Math.max(0, Math.min(closeMinutes, nowMinutes) - openMinutes) / 60;
+  const dayHours = (closeMinutes - openMinutes) / 60;
+  const salesCents = ordersToday.reduce((sum, o) => sum + o.totalCents, 0);
+  const cashCents = ordersToday.filter((o) => o.payment.method === "efectivo").reduce((sum, o) => sum + o.totalCents, 0);
+  const cardCents = salesCents - cashCents;
+  const netSalesCents = Math.round(salesCents / 1.1);
+  const foodCents = Math.round(netSalesCents * settings.foodCostPercent / 100);
+  const commissionCents = Math.round(cardCents * settings.cardCommissionPercent / 100);
+  const shiftsToday = state.shifts.filter((s) => sameLocal(user, s) && s.date === date);
+  const laborCents = Math.round(shiftsToday.reduce((sum, shift) => {
+    const employee = state.users.find((u) => u.id === shift.userId);
+    const hours = Math.max(0, Math.min(closeMinutes, minutesOf(shift.end)) - Math.max(openMinutes, minutesOf(shift.start))) / 60;
+    return sum + hours * (employee?.hourlyCostCents ?? 0);
+  }, 0));
+  const fixedCents = Math.round(elapsedHours * (settings.rentHourCents + settings.energyHourCents + settings.consumablesHourCents));
+  const resultCents = netSalesCents - foodCents - commissionCents - laborCents - fixedCents;
+  const lowStock = state.ingredients.filter((i) => sameLocal(user, i) && i.stockMilli <= i.minMilli)
+    .map((i) => ({ id: i.id, name: i.name, unit: i.unit, stock: i.stockMilli / 1000, minimum: i.minMilli / 1000, suggestedOrder: Math.max(0, (i.minMilli * 3 - i.stockMilli) / 1000) }));
+  const overdueTasks = planning.tasks.filter((t) => t.status !== "hecha" && t.status !== "cancelada" && minutesOf(t.startTime) + t.durationMinutes < nowMinutes);
+  const openIncidents = (state.incidents ?? []).filter((i) => sameLocal(user, i) && i.status === "abierta");
+  const stationQueues = Object.fromEntries([...new Set(active.flatMap((o) => o.lines.map((l) => l.station)))].map((station) => [
+    station, active.filter((o) => o.lines.some((l) => l.station === station && l.status !== "listo" && l.status !== "entregado")).length,
+  ]));
+  const oldestActiveMinutes = active.length ? Math.max(...active.map((o) => (now.getTime() - new Date(o.createdAt).getTime()) / 60000)) : 0;
+  const alerts: string[] = [];
+  if (oldestActiveMinutes > 12) alerts.push(`Espera: pedido activo más antiguo ${Math.round(oldestActiveMinutes)} min`);
+  for (const [station, count] of Object.entries(stationQueues)) if (count >= 5) alerts.push(`Cola ${station}: ${count} pedidos`);
+  if (lowStock.length) alerts.push(`Stock mínimo: ${lowStock.map((i) => i.name).join(", ")}`);
+  if (overdueTasks.length) alerts.push(`Tareas vencidas sin confirmar: ${overdueTasks.length}`);
+  if (openIncidents.length) alerts.push(`Incidencias abiertas: ${openIncidents.length}`);
+  const forecast = Array.from({ length: Math.ceil(dayHours) }, (_, i) => {
+    const hour = Math.floor(openMinutes / 60) + i;
+    const elapsed = (hour - 12) * 3600;
+    const expectedOrders = Math.round(settings.baseOrdersPerHour * demandFactor(elapsed));
+    const staff = shiftsToday.filter((s) => minutesOf(s.start) <= hour * 60 && minutesOf(s.end) > hour * 60).length;
+    return { hour: `${String(hour).padStart(2, "0")}:00`, expectedOrders, staff, recommendation: expectedOrders >= 18 && staff < 6 ? "Refuerzo" : expectedOrders <= 6 && staff > 4 ? "Descansos/limpieza" : "Equipo suficiente" };
+  }).filter((x) => minutesOf(x.hour) < closeMinutes);
+  return {
+    date, now: madridNow, phase: nowMinutes < openMinutes ? "Antes de abrir" : nowMinutes >= closeMinutes ? "Cerrado" : nowMinutes >= minutesOf(settings.lastOrderTime) ? "Últimos pedidos/cierre" : "Servicio",
+    settings, alerts, stationQueues, oldestActiveMinutes: Math.round(oldestActiveMinutes),
+    lowStock, supplierOrder: lowStock.filter((i) => i.suggestedOrder > 0),
+    incidents: openIncidents, overdueTasks,
+    forecast,
+    profitability: { salesCents, cashCents, cardCents, netSalesCents, foodCents, commissionCents, laborCents, fixedCents, resultCents, elapsedHours, dayHours, orders: ordersToday.length, delivered: ordersToday.filter((o) => o.status === "entregado").length },
+    closing: {
+      tasksDone: planning.summary.done, tasksTotal: planning.summary.total,
+      openOrders: active.length, openIncidents: openIncidents.length, lowStock: lowStock.length,
+      cashOpen: state.cash.some((c) => sameLocal(user, c) && !c.closedAt),
+      ready: active.length === 0 && openIncidents.length === 0 && planning.summary.done >= planning.summary.total,
+    },
+  };
+}
+export function createSupplierTaskInState(state: State, user: User, now = new Date()) {
+  requireCan(user, "plan:write");
+  const ops = operationsViewInState(state, user, now);
+  if (!ops.supplierOrder.length) throw new Error("No hay stock bajo mínimo para pedir");
+  const detail = ops.supplierOrder.map((i) => `${i.name} ${i.suggestedOrder} ${i.unit}`).join(", ");
+  const task = upsertPlanTaskInState(state, user, {
+    title: `Pedido proveedor: ${detail}`, startTime: ops.now, durationMinutes: 20,
+    category: "stock", ownerId: user.id, ownerLabel: user.name, note: "Sugerido por stock mínimo; revisar antes de enviar al proveedor",
+  }, now);
+  audit(state, user, "pedido_proveedor_sugerido", detail, now);
+  return { task, supplierOrder: ops.supplierOrder };
+}
+
 
 export interface Store {
   userById(id: string): Promise<User | null>; userByEmail(email: string): Promise<User | null>;
@@ -406,6 +652,14 @@ export interface Store {
   confirmMenuChange(user: User, proposalId: string, confirmation: string): Promise<MenuChangeProposal>;
   rejectMenuChange(user: User, proposalId: string): Promise<MenuChangeProposal>;
   recordAudit(user: User, type: string, detail: string): Promise<void>;
+  planning(user: User, date?: string): Promise<ReturnType<typeof planningViewInState>>;
+  savePlanSettings(user: User, input: Partial<PlanSettings>): Promise<PlanSettings>;
+  upsertPlanTask(user: User, input: Parameters<typeof upsertPlanTaskInState>[2]): Promise<DayPlanTask>;
+  confirmPlanTask(user: User, taskId: string, status: PlanTaskStatus, note?: string): Promise<DayPlanTask>;
+  createIncident(user: User, input: Parameters<typeof createIncidentInState>[2]): Promise<OperationIncident>;
+  resolveIncident(user: User, incidentId: string, note?: string): Promise<OperationIncident>;
+  operations(user: User): Promise<ReturnType<typeof operationsViewInState>>;
+  createSupplierTask(user: User): Promise<ReturnType<typeof createSupplierTaskInState>>;
   simulation(): Promise<ReturnType<typeof simulationViewInState>>;
   resetSimulation(actor: User): Promise<ReturnType<typeof resetSimulationInState>>;
 }
@@ -430,6 +684,14 @@ export class MemoryStore implements Store {
   async confirmMenuChange(user: User, proposalId: string, confirmation: string) { return confirmMenuChangeInState(this.state, user, proposalId, confirmation); }
   async rejectMenuChange(user: User, proposalId: string) { return rejectMenuChangeInState(this.state, user, proposalId); }
   async recordAudit(user: User, type: string, detail: string) { recordAuditInState(this.state, user, type, detail); }
+  async planning(user: User, date?: string) { return planningViewInState(this.state, user, date); }
+  async savePlanSettings(user: User, input: Partial<PlanSettings>) { return savePlanSettingsInState(this.state, user, input); }
+  async upsertPlanTask(user: User, input: Parameters<typeof upsertPlanTaskInState>[2]) { return upsertPlanTaskInState(this.state, user, input); }
+  async confirmPlanTask(user: User, taskId: string, status: PlanTaskStatus, note?: string) { return confirmPlanTaskInState(this.state, user, taskId, status, note); }
+  async createIncident(user: User, input: Parameters<typeof createIncidentInState>[2]) { return createIncidentInState(this.state, user, input); }
+  async resolveIncident(user: User, incidentId: string, note?: string) { return resolveIncidentInState(this.state, user, incidentId, note); }
+  async operations(user: User) { return operationsViewInState(this.state, user); }
+  async createSupplierTask(user: User) { return createSupplierTaskInState(this.state, user); }
   async simulation() { return simulationViewInState(this.state); }
   async resetSimulation(actor: User) { return resetSimulationInState(this.state, actor); }
 }

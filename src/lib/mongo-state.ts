@@ -1,7 +1,7 @@
 import type { State } from "./domain";
 
 export type StateDoc = { id: string; tenantId: string; localId?: string } & Record<string, unknown>;
-export type CollectionName = "ingredients" | "orders" | "cash" | "clocks" | "audits" | "users" | "menuItems" | "recipes" | "shifts" | "proposals";
+export type CollectionName = "ingredients" | "orders" | "cash" | "clocks" | "audits" | "users" | "menuItems" | "recipes" | "shifts" | "proposals" | "planSettings" | "planTasks" | "incidents";
 export const STATE_COLLECTIONS: { name: CollectionName; docs: (state: State) => StateDoc[] }[] = [
   { name: "ingredients", docs: (s) => s.ingredients as unknown as StateDoc[] },
   { name: "orders", docs: (s) => s.orders as unknown as StateDoc[] },
@@ -13,10 +13,13 @@ export const STATE_COLLECTIONS: { name: CollectionName; docs: (state: State) => 
   { name: "recipes", docs: (s) => s.recipes as unknown as StateDoc[] },
   { name: "shifts", docs: (s) => s.shifts as unknown as StateDoc[] },
   { name: "proposals", docs: (s) => (s.proposals ?? []) as unknown as StateDoc[] },
+  { name: "planSettings", docs: (s) => (s.planSettings ?? []) as unknown as StateDoc[] },
+  { name: "planTasks", docs: (s) => (s.planTasks ?? []) as unknown as StateDoc[] },
+  { name: "incidents", docs: (s) => (s.incidents ?? []) as unknown as StateDoc[] },
 ];
 
 export interface StateOp {
-  kind: "insert" | "update";
+  kind: "insert" | "update" | "delete";
   collection: CollectionName;
   before?: StateDoc;
   after: StateDoc;
@@ -63,15 +66,20 @@ export function stripUndefined<T>(value: T): T {
 export function planStateSave(before: State, after: State): StateOp[] {
   const updates: StateOp[] = [];
   const inserts: StateOp[] = [];
+  const deletes: StateOp[] = [];
   for (const { name, docs } of STATE_COLLECTIONS) {
     const beforeByKey = new Map(docs(before).map((d) => [keyOf(name, d), d]));
+    const afterKeys = new Set(docs(after).map((d) => keyOf(name, d)));
     for (const doc of docs(after)) {
       const old = beforeByKey.get(keyOf(name, doc));
       if (!old) inserts.push({ kind: "insert", collection: name, after: stripUndefined(doc) });
       else if (stable(old) !== stable(doc)) updates.push({ kind: "update", collection: name, before: stripUndefined(old), after: stripUndefined(doc) });
     }
+    for (const old of docs(before)) {
+      if (!afterKeys.has(keyOf(name, old))) deletes.push({ kind: "delete", collection: name, before: stripUndefined(old), after: stripUndefined(old) });
+    }
   }
-  return [...updates, ...inserts];
+  return [...updates, ...inserts, ...deletes];
 }
 
 export interface CollectionLike {
@@ -128,6 +136,8 @@ export async function applyStatePlan(
         if (op.kind === "insert") {
           const result = await collection.deleteOne({ tenantId: op.after.tenantId, id: op.after.id, _v: writtenVersion });
           if (result.deletedCount === 0) compensationFailures.push(`${op.collection}/${op.after.id}`);
+        } else if (op.kind === "delete") {
+          await collection.insertOne({ ...op.before, _v: writtenVersion + 1 });
         } else {
           const result = await collection.replaceOne(
             { tenantId: op.after.tenantId, id: op.after.id, _v: writtenVersion },

@@ -1,5 +1,5 @@
 import {
-  bottleneckRecommendations, classifyLogEvent, formatClock, formatEuro, formatSimClock,
+  bottleneckRecommendations, classifyLogEvent, formatClock, formatDayClock, formatEuro,
   logToCsv, logToJson, logToMarkdown,
   type DemoBins, type DemoLogEvent, type DemoLogSummary, type DemoStation, type Profitability, type ProfitAssumptions,
 } from "@/lib/demo3d";
@@ -7,6 +7,8 @@ import {
 export type DemoLogState = {
   elapsed: number; salesCents: number; served: number; active: number;
   averageWaitSeconds: number; dirtyTables: number; bins: DemoBins; wasteKg: number;
+  dayPhase?: string; dayComplete?: boolean; tasksDone?: number; tasksTotal?: number; tasksCurrent?: string[];
+  staffSchedule?: string; cashCents?: number; cardCents?: number; onlineCents?: number; stockFinal?: string[];
   profitability?: Profitability; profitAssumptions?: ProfitAssumptions;
 };
 
@@ -22,7 +24,7 @@ export function createDemoLog(getState: () => DemoLogState) {
     if (!detail || detail === lastLoggedEvent) return;
     lastLoggedEvent = detail;
     logEvents.push({ t: getState().elapsed, type, detail });
-    if (logEvents.length > 6000) logEvents.splice(0, logEvents.length - 6000);
+    if (logEvents.length > 20000) logEvents.splice(0, logEvents.length - 20000);
     if (/carril.*lleno/i.test(detail)) laneFullCount += 1;
     if (/^Falta |^Sin .* ni en almacén/i.test(detail)) missingSupplyCount += 1;
   };
@@ -44,6 +46,10 @@ export function createDemoLog(getState: () => DemoLogState) {
     bins: { ...getState().bins },
     wasteKg: getState().wasteKg,
     helpMoves,
+    dayPhase: getState().dayPhase, dayClock: formatDayClock(getState().elapsed), dayComplete: getState().dayComplete,
+    tasksDone: getState().tasksDone, tasksTotal: getState().tasksTotal, tasksCurrent: getState().tasksCurrent,
+    staffSchedule: getState().staffSchedule, cashCents: getState().cashCents, cardCents: getState().cardCents,
+    onlineCents: getState().onlineCents, stockFinal: getState().stockFinal,
     profitability: getState().profitability,
     profitAssumptions: getState().profitAssumptions,
   });
@@ -74,7 +80,7 @@ export function createDemoLog(getState: () => DemoLogState) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `kantado-3d-registro.${format}`;
+    link.download = `kantado-jornada-12-00-23-30.${format}`;
     link.click();
     URL.revokeObjectURL(url);
     })();
@@ -82,9 +88,10 @@ export function createDemoLog(getState: () => DemoLogState) {
   const copySummary = async () => {
     const summary = buildSummary();
     const text = [
-      `KANTADO 3D ${formatSimClock(getState().elapsed)} · Ventas ${formatEuro(summary.salesCents)} · Entregados ${summary.served} · En marcha ${summary.active}`,
+      `KANTADO jornada 12:00-23:30 · ${formatDayClock(getState().elapsed)} ${summary.dayPhase ?? ""} · Ventas ${formatEuro(summary.salesCents)} · Entregados ${summary.served} · En marcha ${summary.active}`,
+      `Planificación ${summary.tasksDone ?? 0}/${summary.tasksTotal ?? 0} tareas hechas · ${summary.staffSchedule ?? ""}`,
       `Espera media ${summary.averageWaitSeconds ? formatClock(summary.averageWaitSeconds) : "—"} · Colas máx. parrilla ${summary.stationQueues.parrilla.max}, montaje ${summary.stationQueues.montaje.max}, fritos ${summary.stationQueues.fritos.max}`,
-      ...(summary.profitability ? [`Rentabilidad sesión: resultado ${formatEuro(summary.profitability.resultCents)} · ${formatEuro(summary.profitability.resultPerHourCents)}/h · equilibrio ${summary.profitability.breakEvenOrdersPerHour?.toFixed(1).replace(".", ",") ?? "—"} pedidos/h (supuestos editables)`] : []),
+      ...(summary.profitability ? [`Rentabilidad jornada: resultado ${formatEuro(summary.profitability.resultCents)} · ${formatEuro(summary.profitability.resultPerHourCents)}/h · equilibrio ${summary.profitability.breakEvenOrdersPerHour?.toFixed(1).replace(".", ",") ?? "—"} pedidos/h (supuestos editables)`] : []),
       ...bottleneckRecommendations(summary),
     ].join("\n");
     try {

@@ -2,9 +2,15 @@
 
 Demo pública: **https://kantado.vercel.app/demo-3d**
 
-El simulador sirve para probar el software como si fuera un videojuego: clientes y grupos entran, piden en quiosco o caja, cocina prepara por estaciones, el montador TPV monta la bandeja desde los carriles, el cliente recoge, se pone la bebida, come en mesa, tira los restos y sale. Todo con tiempos reales de restaurante y velocidad elegible (1×, 10× o 30×).
+El simulador sirve para probar el software como si fuera un videojuego: clientes y grupos entran, piden en quiosco o caja, cocina prepara por estaciones, el montador TPV monta la bandeja desde los carriles, el cliente recoge, se pone la bebida, come en mesa, tira los restos y sale. Jornada completa **12:00-23:30** con tiempos reales y velocidad elegible (1×, 10×, 30×, 120× o 300×).
 
 No es solo decoración. La idea es ver dónde se atasca un restaurante antes de abrirlo o de cambiar personal, mesas, carta o disposición.
+
+## Jornada y planificación
+
+Apertura y mise en place a las 12:00, pico de comida, valle con descansos/reposición, preparación de cena, pico de cena, últimos pedidos 23:10 y cierre 23:30. Cada tarea tiene hora, responsable, categoría y estado en panel y log: apertura, APPCC, caja, proveedor, limpieza continua, baños, caducidades, aceite, basura, stock final, arqueo y cierre.
+
+La planificación no es solo simulación: está en la app real en **`/planificacion`**, editable por tenant/local, con confirmación del empleado y auditoría. La demo usa las tareas guardadas en el tenant simulación y las confirma allí al avanzar. Detalle en [`planificacion-jornada.md`](planificacion-jornada.md).
 
 ## Qué se simula
 
@@ -72,11 +78,11 @@ Sirve para comparar escenarios: mismo restaurante con 4 o 5 personas, otra carta
 
 1. Abre https://kantado.vercel.app/demo-3d en móvil o escritorio.
 2. Deja que entren clientes o pulsa **Nuevo cliente**.
-3. Prueba modos **Tranquilo / Normal / Hora punta** y velocidades **1× / 10× / 30×**. A 1× los tiempos son reales: la carne tarda 3:30 en parrilla.
+3. Prueba modos **Tranquilo / Normal / Hora punta** y velocidades **1× / 10× / 30× / 120× / 300×**. A 300×, la jornada completa tarda unos 138 segundos. A 1× los tiempos son reales: la carne tarda 3:30 en parrilla.
 4. Cambia cámara: automática, general, quiosco, cocina o recogida. Arrastra para girar.
 5. En móvil el panel arranca plegado para no tapar la escena; ábrelo con **Ver panel**.
 6. Edita supuestos de rentabilidad y mira resultado/hora y punto de equilibrio.
-7. Descarga el log en MD, CSV o JSON y compáralo con otro escenario.
+7. Al cerrar, descarga el log completo de la jornada en MD, CSV o JSON: hora real, tareas, eventos, caja, stock final, cuellos de botella y rentabilidad del día.
 8. Para ver el pedido en la cocina real, entra en `/cocina` como cocina de simulación con PIN `2222` mientras la demo crea pedidos.
 
 En local:

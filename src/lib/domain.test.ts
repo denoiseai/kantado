@@ -179,3 +179,36 @@ describe("tenant simulación 3D", () => {
     expect((await s.orders(demoKiosk)).map((o) => o.id)).toEqual([demoOrder.id]);
   });
 });
+
+import { confirmPlanTaskInState, createIncidentInState, operationsViewInState, planningViewInState, seedState, upsertPlanTaskInState } from "./domain";
+describe("planificación jornada app real", () => {
+  it("tenant aislado, editable por gerente, confirma responsable y audita", () => {
+    const state = seedState();
+    const gerente = state.users.find((u) => u.id === "gerente-demo")!;
+    const cocina = state.users.find((u) => u.id === "cocina-demo")!;
+    const camarero = state.users.find((u) => u.id === "camarero-demo")!;
+    const simAdmin = state.users.find((u) => u.id === "admin-simulacion")!;
+    const plan = planningViewInState(state, gerente);
+    expect(plan.settings).toMatchObject({ openTime: "12:00", closeTime: "23:30", lastOrderTime: "23:10" });
+    expect(plan.tasks.length).toBeGreaterThan(20);
+    expect(plan.tasks.every((t) => t.tenantId === "tenant-demo")).toBe(true);
+    expect(planningViewInState(state, simAdmin).tasks.every((t) => t.tenantId === "tenant-simulacion")).toBe(true);
+    const task = upsertPlanTaskInState(state, gerente, { title: "Limpiar baños extra", startTime: "18:00", durationMinutes: 15, category: "limpieza", ownerId: cocina.id });
+    expect(() => confirmPlanTaskInState(state, camarero, task.id, "hecha")).toThrow(/responsable/);
+    expect(confirmPlanTaskInState(state, cocina, task.id, "hecha").status).toBe("hecha");
+    expect(state.audits.some((a) => a.type === "planificacion_tarea_confirmada")).toBe(true);
+    expect(() => upsertPlanTaskInState(state, cocina, { title: "No", startTime: "18:00", ownerId: cocina.id })).toThrow(/Sin permiso/);
+  });
+  it("operación: alertas, previsión, rentabilidad, incidencias y cierre", () => {
+    const state = seedState();
+    const gerente = state.users.find((u) => u.id === "gerente-demo")!;
+    state.ingredients.find((i) => i.tenantId === "tenant-demo" && i.id === "pan")!.stockMilli = 0;
+    createIncidentInState(state, gerente, { title: "Baño sucio", category: "limpieza", severity: "media" });
+    const ops = operationsViewInState(state, gerente, new Date("2026-12-27T20:00:00Z"));
+    expect(ops.alerts.join(" ")).toContain("Stock mínimo");
+    expect(ops.supplierOrder[0].suggestedOrder).toBeGreaterThan(0);
+    expect(ops.forecast.length).toBeGreaterThan(10);
+    expect(ops.profitability.dayHours).toBe(11.5);
+    expect(ops.closing.openIncidents).toBe(1);
+  });
+});

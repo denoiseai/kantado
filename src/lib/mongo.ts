@@ -1,10 +1,10 @@
 import { MongoClient, type Db } from "mongodb";
-import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedSimulationIngredients, seedSimulationMenu, seedSimulationRecipes, seedUsers, staffView, salesSummaryInState, proposeMenuChangeInState, confirmMenuChangeInState, rejectMenuChangeInState, recordAuditInState, resetSimulationInState, simulationViewInState, type CreateOrderInput, type MenuChangeProposal, type Order, type State, type Store, type User } from "./domain";
+import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedSimulationIngredients, seedSimulationMenu, seedSimulationRecipes, seedUsers, seedPlanSettings, seedPlanTasks, planningViewInState, savePlanSettingsInState, upsertPlanTaskInState, confirmPlanTaskInState, createIncidentInState, resolveIncidentInState, operationsViewInState, createSupplierTaskInState, staffView, salesSummaryInState, proposeMenuChangeInState, confirmMenuChangeInState, rejectMenuChangeInState, recordAuditInState, resetSimulationInState, simulationViewInState, type CreateOrderInput, type MenuChangeProposal, type PlanSettings, type PlanTaskStatus, type Order, type State, type Store, type User } from "./domain";
 import { applyStatePlan, planStateSave, StateConflictError, STATE_COLLECTIONS, versionKey, type CollectionName } from "./mongo-state";
 
 let clientPromise: Promise<MongoClient> | undefined;
 let initPromise: Promise<void> | undefined;
-const COLLECTIONS: CollectionName[] = ["users", "menuItems", "ingredients", "recipes", "orders", "shifts", "clocks", "cash", "audits", "proposals"];
+const COLLECTIONS: CollectionName[] = ["users", "menuItems", "ingredients", "recipes", "orders", "shifts", "clocks", "cash", "audits", "proposals", "planSettings", "planTasks", "incidents"];
 
 async function connect() {
   clientPromise ??= new MongoClient(process.env.MONGODB_URI!).connect();
@@ -48,6 +48,8 @@ async function initialize(database: Db) {
     ingredients: [...seedIngredients, ...seedSimulationIngredients],
     recipes: [...seedRecipes, ...seedSimulationRecipes],
     shifts: seedShifts(),
+    planSettings: seedPlanSettings(),
+    planTasks: seedPlanTasks(),
   };
   for (const [name, docs] of Object.entries(seed)) for (const doc of docs)
     await database.collection(name).updateOne({ tenantId: doc.tenantId, id: doc.id }, { $setOnInsert: { ...doc, _v: 0 } }, { upsert: true });
@@ -69,6 +71,7 @@ async function loadState(database: Db): Promise<{ state: State; versions: Map<st
     ingredients: byCollection.get("ingredients"), recipes: byCollection.get("recipes"),
     orders: byCollection.get("orders"), shifts: byCollection.get("shifts"),
     clocks: byCollection.get("clocks"), cash: byCollection.get("cash"), audits: byCollection.get("audits"), proposals: byCollection.get("proposals") ?? [],
+    planSettings: byCollection.get("planSettings") ?? [], planTasks: byCollection.get("planTasks") ?? [], incidents: byCollection.get("incidents") ?? [],
   } as State;
   return { state, versions };
 }
@@ -140,6 +143,14 @@ export class MongoStore implements Store {
   async confirmMenuChange(user: User, proposalId: string, confirmation: string): Promise<MenuChangeProposal> { return this.run((s) => confirmMenuChangeInState(s, user, proposalId, confirmation)); }
   async rejectMenuChange(user: User, proposalId: string): Promise<MenuChangeProposal> { return this.run((s) => rejectMenuChangeInState(s, user, proposalId)); }
   async recordAudit(user: User, type: string, detail: string) { await this.run((s) => recordAuditInState(s, user, type, detail)); }
-  async simulation() { return this.read((s) => simulationViewInState(s)); }
+  async planning(user: User, date?: string) { return this.run((s) => planningViewInState(s, user, date)); }
+  async savePlanSettings(user: User, input: Partial<PlanSettings>) { return this.run((s) => savePlanSettingsInState(s, user, input)); }
+  async upsertPlanTask(user: User, input: Parameters<typeof upsertPlanTaskInState>[2]) { return this.run((s) => upsertPlanTaskInState(s, user, input)); }
+  async confirmPlanTask(user: User, taskId: string, status: PlanTaskStatus, note?: string) { return this.run((s) => confirmPlanTaskInState(s, user, taskId, status, note)); }
+  async createIncident(user: User, input: Parameters<typeof createIncidentInState>[2]) { return this.run((s) => createIncidentInState(s, user, input)); }
+  async resolveIncident(user: User, incidentId: string, note?: string) { return this.run((s) => resolveIncidentInState(s, user, incidentId, note)); }
+  async operations(user: User) { return this.run((s) => operationsViewInState(s, user)); }
+  async createSupplierTask(user: User) { return this.run((s) => createSupplierTaskInState(s, user)); }
+  async simulation() { return this.run((s) => simulationViewInState(s)); }
   async resetSimulation(actor: User) { return this.run((s) => resetSimulationInState(s, actor)); }
 }

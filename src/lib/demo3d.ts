@@ -385,6 +385,7 @@ export function classifyLogEvent(detail: string): string {
   if (/proveedor|almacén|nevera|congelador|repone|repuesto|falta .* en|sin .* ni en/.test(text)) return "stock";
   if (/cubo|basura|restos separados|merma|caducidad|aceite/.test(text)) return "basura-mermas";
   if (/mesa|sentado|sienta|comer|bandeja/.test(text) && !/monta la bandeja|bandeja montada/.test(text)) return "mesas";
+  if (/tarea|planificación|apertura|mise en place|cierre|turno/.test(text)) return "planificación";
   if (/descanso|rotación|fichado|vuelve|ayuda en|polivalente/.test(text)) return "personal";
   if (/incidencia|derrame|averiado|appcc|baños/.test(text)) return "incidencias";
   if (/online|rider/.test(text)) return "online";
@@ -396,6 +397,10 @@ export function classifyLogEvent(detail: string): string {
 }
 
 export type DemoLogSummary = {
+  dayPhase?: string; dayClock?: string; dayComplete?: boolean;
+  tasksDone?: number; tasksTotal?: number; tasksCurrent?: string[];
+  staffSchedule?: string; cashCents?: number; cardCents?: number; onlineCents?: number;
+  stockFinal?: string[];
   salesCents: number;
   served: number;
   active: number;
@@ -433,7 +438,10 @@ export function logToMarkdown(events: DemoLogEvent[], summary: DemoLogSummary): 
   const lines = [
     "# KANTADO 3D · Registro de simulación",
     "",
-    `- Ventas: ${formatEuro(summary.salesCents)}`,
+    `- Jornada: 12:00-23:30 · hora al descargar ${summary.dayClock ?? "—"} · ${summary.dayPhase ?? ""}${summary.dayComplete ? " · COMPLETA" : ""}`,
+    `- Planificación: ${summary.tasksDone ?? 0}/${summary.tasksTotal ?? 0} tareas hechas${summary.tasksCurrent?.length ? ` · en curso: ${summary.tasksCurrent.join("; ")}` : ""}`,
+    `- Turno: ${summary.staffSchedule ?? "—"}`,
+    `- Ventas: ${formatEuro(summary.salesCents)} · efectivo ${formatEuro(summary.cashCents ?? 0)} · tarjeta ${formatEuro(summary.cardCents ?? 0)} · online ${formatEuro(summary.onlineCents ?? 0)}`,
     `- Entregados: ${summary.served}`,
     `- En marcha al descargar: ${summary.active}`,
     `- Espera media: ${summary.averageWaitSeconds ? formatClock(summary.averageWaitSeconds) : "—"}`,
@@ -447,11 +455,12 @@ export function logToMarkdown(events: DemoLogEvent[], summary: DemoLogSummary): 
       `- Personal: ${summary.profitability.staffHours.toFixed(2).replace(".", ",")} h fichadas · ${formatEuro(summary.profitability.laborCents)}`,
       `- Alquiler/energía/consumibles: ${formatEuro(summary.profitability.fixedCents)}`,
       `- Margen bruto: ${formatEuro(summary.profitability.grossMarginCents)} (${summary.profitability.grossMarginPercent.toFixed(1).replace(".", ",")}%)`,
-      `- Resultado sesión: ${formatEuro(summary.profitability.resultCents)} · ${formatEuro(summary.profitability.resultPerHourCents)}/h · proyección día ${formatEuro(summary.profitability.resultPerDayCents)}`,
+      `- Resultado ${summary.dayComplete ? "del día" : "sesión"}: ${formatEuro(summary.profitability.resultCents)} · ${formatEuro(summary.profitability.resultPerHourCents)}/h${summary.dayComplete ? "" : ` · proyección día ${formatEuro(summary.profitability.resultPerDayCents)}`}`,
       `- Punto de equilibrio: ${summary.profitability.breakEvenOrdersPerHour ? summary.profitability.breakEvenOrdersPerHour.toFixed(1).replace(".", ",") : "—"} pedidos/h`,
       `- Supuestos: ${JSON.stringify(summary.profitAssumptions)}`,
     ] : []),
     `- Cubos: orgánico ${summary.bins.organico}% · envases ${summary.bins.envases}% · papel ${summary.bins.papel}%`,
+    ...(summary.stockFinal?.length ? ["", "## Stock final", "", ...summary.stockFinal.map((line) => `- ${line}`)] : []),
     "",
     "## Cuellos de botella",
     "",
@@ -470,7 +479,7 @@ export function logToMarkdown(events: DemoLogEvent[], summary: DemoLogSummary): 
     "",
     "| Hora simulada | Tipo | Evento |",
     "|---|---|---|",
-    ...events.map((event) => `| ${formatSimClock(event.t)} | ${event.type} | ${event.detail.replaceAll("|", "\\|")} |`),
+    ...events.map((event) => `| ${formatDayClock(event.t)} | ${event.type} | ${event.detail.replaceAll("|", "\\|")} |`),
     "",
   ];
   return lines.join("\n");
@@ -479,8 +488,8 @@ export function logToMarkdown(events: DemoLogEvent[], summary: DemoLogSummary): 
 export function logToCsv(events: DemoLogEvent[]): string {
   const escape = (value: string) => `"${value.replaceAll('"', '""')}"`;
   return [
-    "hora_simulada,segundos,tipo,evento",
-    ...events.map((event) => [formatSimClock(event.t), String(Math.floor(event.t)), escape(event.type), escape(event.detail)].join(",")),
+    "hora,segundos_desde_apertura,tipo,evento",
+    ...events.map((event) => [formatDayClock(event.t), String(Math.floor(event.t)), escape(event.type), escape(event.detail)].join(",")),
   ].join("\n");
 }
 
@@ -502,7 +511,8 @@ export function logToJson(events: DemoLogEvent[], summary: DemoLogSummary): stri
       rentabilidad: summary.profitability ?? null,
       supuestosRentabilidad: summary.profitAssumptions ?? null,
     },
-    eventos: events.map((event) => ({ horaSimulada: formatSimClock(event.t), segundos: Math.floor(event.t), tipo: event.type, evento: event.detail })),
+    jornada: { apertura: "12:00", cierre: "23:30", horaAlDescargar: summary.dayClock ?? null, fase: summary.dayPhase ?? null, completa: !!summary.dayComplete, tareasHechas: summary.tasksDone ?? 0, tareasTotal: summary.tasksTotal ?? 0, tareasEnCurso: summary.tasksCurrent ?? [], turno: summary.staffSchedule ?? null, caja: { efectivoCentimos: summary.cashCents ?? 0, tarjetaCentimos: summary.cardCents ?? 0, onlineCentimos: summary.onlineCents ?? 0 }, stockFinal: summary.stockFinal ?? [] },
+    eventos: events.map((event) => ({ hora: formatDayClock(event.t), horaSimulada: formatDayClock(event.t), segundosDesdeApertura: Math.floor(event.t), tipo: event.type, evento: event.detail })),
   }, null, 2);
 }
 export function assemblyStepLabel(task: { label: string; total: number; remaining: number }, allergy: boolean): string {
@@ -543,7 +553,7 @@ export const DEFAULT_PROFIT_ASSUMPTIONS: ProfitAssumptions = {
   wasteKgCostCents: 350,
   cardCommissionPercent: 0.8,
   onlineCommissionPercent: 15,
-  hoursPerDay: 12,
+  hoursPerDay: 11.5,
   recipeCostCents: {
     "menu-hamburguesa": 390, hamburguesa: 300, "menu-ensalada": 330,
     patatas: 95, croquetas: 210, bebida: 45,
@@ -552,7 +562,7 @@ export const DEFAULT_PROFIT_ASSUMPTIONS: ProfitAssumptions = {
 
 export type ProfitInput = {
   salesGrossCents: number; cashCents: number; cardCents: number; onlineCents: number;
-  orders: number; delivered: number; elapsedSeconds: number; wasteKg: number;
+  orders: number; delivered: number; elapsedSeconds: number; wasteKg: number; staffHoursOverride?: number;
   itemCounts: Record<string, number>;
 };
 
@@ -566,19 +576,19 @@ export function calculateProfitability(input: ProfitInput, a: ProfitAssumptions)
     Math.max(0, input.cardCents - input.onlineCents) * a.cardCommissionPercent / 100
     + input.onlineCents * a.onlineCommissionPercent / 100,
   );
-  const staffHours = a.staffCount * hours;
+  const staffHours = input.staffHoursOverride ?? a.staffCount * hours;
   const laborCents = Math.round(staffHours * a.staffHourCostCents);
   const fixedCents = Math.round(hours * (a.rentHourCents + a.energyHourCents + a.consumablesHourCents));
   const grossMarginCents = netSalesCents - ingredientCents - wasteCents - commissionCents;
   const resultCents = grossMarginCents - laborCents - fixedCents;
   const contributionPerOrderCents = input.orders ? grossMarginCents / input.orders : 0;
-  const fixedHourCents = a.staffCount * a.staffHourCostCents + a.rentHourCents + a.energyHourCents + a.consumablesHourCents;
+  const fixedHourCents = (hours ? staffHours / hours : a.staffCount) * a.staffHourCostCents + a.rentHourCents + a.energyHourCents + a.consumablesHourCents;
   return {
     hours, netSalesCents, ingredientCents, wasteCents, commissionCents,
     staffHours, laborCents, fixedCents, grossMarginCents, resultCents,
     grossMarginPercent: netSalesCents ? grossMarginCents / netSalesCents * 100 : 0,
     resultPerHourCents: Math.round(resultCents / hours),
-    resultPerDayCents: Math.round(resultCents / hours * a.hoursPerDay),
+    resultPerDayCents: input.elapsedSeconds >= DAY_DURATION_SECONDS ? resultCents : Math.round(resultCents / hours * a.hoursPerDay),
     ordersPerHour: input.orders / hours,
     breakEvenOrdersPerHour: contributionPerOrderCents > 0 ? fixedHourCents / contributionPerOrderCents : null,
     contributionPerOrderCents: Math.round(contributionPerOrderCents),
@@ -586,3 +596,105 @@ export function calculateProfitability(input: ProfitInput, a: ProfitAssumptions)
   };
 }
 export type Profitability = ReturnType<typeof calculateProfitability>;
+
+export const DAY_OPEN_SECONDS = 12 * 3600;
+export const DAY_CLOSE_SECONDS = 23.5 * 3600;
+export const DAY_DURATION_SECONDS = DAY_CLOSE_SECONDS - DAY_OPEN_SECONDS;
+export const LAST_ORDER_ELAPSED = DAY_DURATION_SECONDS - 20 * 60;
+
+export function formatDayClock(elapsedSeconds: number): string {
+  return formatSimClock(Math.min(DAY_CLOSE_SECONDS, DAY_OPEN_SECONDS + Math.max(0, elapsedSeconds)));
+}
+
+export function dayPhase(elapsedSeconds: number): string {
+  const h = 12 + elapsedSeconds / 3600;
+  if (h < 12.17) return "Apertura y mise en place";
+  if (h < 13) return "Comida · entrada";
+  if (h < 15) return "Pico de comida";
+  if (h < 16.5) return "Valle · descansos y reposición";
+  if (h < 19.5) return "Tarde · preparación cena";
+  if (h < 22.5) return "Pico de cena";
+  if (h < 23.17) return "Últimos pedidos";
+  if (h < 23.5) return "Cierre";
+  return "Jornada cerrada · resumen disponible";
+}
+
+export function demandFactor(elapsedSeconds: number): number {
+  const h = 12 + elapsedSeconds / 3600;
+  if (h < 12.17 || h >= 23.17) return 0;
+  if (h < 13) return 0.8;
+  if (h < 15) return 1.6;
+  if (h < 16.5) return 0.45;
+  if (h < 19) return 0.65;
+  if (h < 20) return 1;
+  if (h < 22.5) return 1.55;
+  return 0.55;
+}
+
+const STAFF_SCHEDULE = [
+  { untilHour: 13, people: 5, label: "Turno mañana · apertura" },
+  { untilHour: 15.5, people: 7, label: "Turno mañana + refuerzo comida" },
+  { untilHour: 16.5, people: 5, label: "Solape mañana/tarde · descansos" },
+  { untilHour: 19.5, people: 4, label: "Turno tarde · valle y mise en place cena" },
+  { untilHour: 22.5, people: 7, label: "Turno tarde + refuerzo cena" },
+  { untilHour: 23.5, people: 5, label: "Turno cierre" },
+];
+
+export function staffScheduled(elapsedSeconds: number): { people: number; label: string } {
+  const h = 12 + Math.min(elapsedSeconds, DAY_DURATION_SECONDS) / 3600;
+  return STAFF_SCHEDULE.find((slot) => h < slot.untilHour) ?? STAFF_SCHEDULE[STAFF_SCHEDULE.length - 1];
+}
+
+export function staffHoursUntil(elapsedSeconds: number): number {
+  let remaining = Math.min(Math.max(0, elapsedSeconds), DAY_DURATION_SECONDS);
+  let previousHour = 12;
+  let hours = 0;
+  for (const slot of STAFF_SCHEDULE) {
+    const slotSeconds = (slot.untilHour - previousHour) * 3600;
+    const used = Math.min(remaining, slotSeconds);
+    hours += slot.people * used / 3600;
+    remaining -= used;
+    previousHour = slot.untilHour;
+    if (remaining <= 0) break;
+  }
+  return hours;
+}
+
+export type DayTask = {
+  id: string; start: number; minutes: number; title: string; owner: string; category: string;
+};
+const at = (hour: number, minute = 0) => (hour - 12) * 3600 + minute * 60;
+export const DAY_TASKS: DayTask[] = [
+  { id: "apertura-fichaje", start: at(12), minutes: 5, title: "Apertura: fichaje, encender equipos y revisar sala", owner: "Encargado / TPV", category: "apertura" },
+  { id: "mise-cocina", start: at(12), minutes: 12, title: "Mise en place cocina: parrilla, montaje y fritos cargados", owner: "Cocina", category: "mise en place" },
+  { id: "appcc-apertura", start: at(12, 3), minutes: 7, title: "APPCC apertura: nevera, congelador, aceite y caducidades", owner: "Encargado", category: "APPCC" },
+  { id: "caja-apertura", start: at(12, 5), minutes: 5, title: "Caja: fondo inicial, datáfono y quioscos probados", owner: "Pedidos TPV", category: "caja" },
+  { id: "sala-apertura", start: at(12, 5), minutes: 8, title: "Sala: mesas, bebidas, salsas, servilletas y baños", owner: "Sala", category: "limpieza" },
+  { id: "proveedor-manana", start: at(12, 35), minutes: 15, title: "Proveedor mañana: recepción, lotes y almacén/cámara", owner: "Encargado + sala", category: "stock" },
+  { id: "pre-pico-comida", start: at(12, 50), minutes: 10, title: "Antes pico comida: reponer carriles, bebidas y cubos vacíos", owner: "Todo el equipo", category: "pico" },
+  { id: "refuerzo-comida", start: at(13), minutes: 150, title: "Refuerzo pico comida en cocina y montador TPV", owner: "Turno mañana + refuerzo", category: "turnos" },
+  { id: "limpieza-comida", start: at(14), minutes: 20, title: "Limpieza continua comida: mesas, cubos, baños y derrames", owner: "Sala", category: "limpieza" },
+  { id: "reposicion-15", start: at(15), minutes: 20, title: "Reposición tras comida y conteo rápido de stock crítico", owner: "Cocina + sala", category: "stock" },
+  { id: "descansos-manana", start: at(15, 30), minutes: 60, title: "Descansos escalonados turno mañana sin dejar estaciones vacías", owner: "Encargado", category: "descansos" },
+  { id: "arqueo-media", start: at(16), minutes: 10, title: "Arqueo parcial y cambio de turno mañana/tarde", owner: "TPV + encargado", category: "caja" },
+  { id: "mise-cena", start: at(17, 30), minutes: 35, title: "Mise en place cena: carne, pan, patatas, bebidas y carriles", owner: "Turno tarde", category: "mise en place" },
+  { id: "appcc-tarde", start: at(18, 15), minutes: 10, title: "APPCC tarde: temperaturas, aceite, limpieza y caducidades", owner: "Encargado", category: "APPCC" },
+  { id: "descansos-tarde", start: at(18, 30), minutes: 45, title: "Descansos escalonados turno tarde antes de cena", owner: "Encargado", category: "descansos" },
+  { id: "pre-pico-cena", start: at(19, 40), minutes: 15, title: "Antes pico cena: stock, cubos, bandejas, baños y online", owner: "Todo el equipo", category: "pico" },
+  { id: "refuerzo-cena", start: at(19, 50), minutes: 160, title: "Refuerzo pico cena en cocina, TPV y sala", owner: "Turno tarde + refuerzo", category: "turnos" },
+  { id: "limpieza-cena", start: at(21), minutes: 25, title: "Limpieza continua cena: mesas, cubos, baños y sala", owner: "Sala", category: "limpieza" },
+  { id: "reposicion-22", start: at(22), minutes: 15, title: "Última reposición controlada para no sobrar al cierre", owner: "Cocina", category: "stock" },
+  { id: "ultimos-pedidos", start: at(23, 10), minutes: 5, title: "Últimos pedidos y aviso de cierre a sala/online", owner: "TPV", category: "cierre" },
+  { id: "cierre-cocina", start: at(23, 15), minutes: 15, title: "Cierre cocina: apagar, guardar producto, aceite y superficies", owner: "Cocina", category: "limpieza" },
+  { id: "cierre-sala", start: at(23, 15), minutes: 15, title: "Cierre sala: mesas, sillas, bebidas, baños y suelo", owner: "Sala", category: "limpieza" },
+  { id: "basura-cierre", start: at(23, 20), minutes: 10, title: "Basura al contenedor: orgánico, envases, papel y bandejas", owner: "Sala + encargado", category: "basura" },
+  { id: "stock-final", start: at(23, 20), minutes: 10, title: "Stock final, mermas, caducidades y pedido para mañana", owner: "Encargado + cocina", category: "stock" },
+  { id: "caja-cierre", start: at(23, 22), minutes: 8, title: "Cierre caja: arqueo, efectivo, tarjeta, online y diferencias", owner: "TPV + encargado", category: "caja" },
+  { id: "appcc-cierre", start: at(23, 25), minutes: 5, title: "APPCC cierre: temperaturas finales y registro firmado", owner: "Encargado", category: "APPCC" },
+];
+
+export function dayTaskState(task: DayTask, elapsedSeconds: number): "pendiente" | "en curso" | "hecha" {
+  if (elapsedSeconds >= task.start + task.minutes * 60) return "hecha";
+  if (elapsedSeconds >= task.start) return "en curso";
+  return "pendiente";
+}

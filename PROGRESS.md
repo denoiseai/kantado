@@ -357,3 +357,13 @@
 - Arreglo: `let viewportAspect = 1` declarado antes de `resize()`; error boundary registra el error real en consola; test de regresión `src/lib/demo3d-load.test.ts` (declaración antes de la primera llamada).
 - Probado: 52 tests, typecheck y build verdes; Chrome headless móvil contra build local: canvas 412×915, restaurante visible en captura, panel con ventas/en marcha, sin errores de consola (solo aviso deprecación THREE.Clock). HTTP 200 solo no vale como prueba del 3D.
 - Verificación final: GitHub main `cb4ea29119afd15deef07e9c673cd863fd3da7ce`; Vercel producción `dpl_C1qcnt8V3jM5Y96M6m9JZXPAuFKe` READY con alias https://kantado.vercel.app. Código de producción probado en Chrome headless móvil (vía proxy local al dominio, el headless no sale directo por el proxy de la máquina): `/demo-3d?ligero=1` y `/demo-3d` cargan canvas 412×915, restaurante visible en captura, ventas/en marcha avanzando y sin errores de consola. Queda solo verlo Ángel en su móvil real.
+
+
+## 2026-12-27 — Jornada completa, planificación real y operación
+
+- Ángel: simulación de 12:00 a 23:30, log disponible, planificación y todas las tareas hasta limpieza; meterlo en la app real, no solo en la simulación.
+- Demo 3D: reloj de jornada 12:00-23:30, apertura/mise en place, picos comida/cena, valle, turnos/refuerzos, descansos, reposición, APPCC, limpieza, basura, caja, stock final y cierre. Velocidades 1×/10×/30×/120×/300× con pasos de simulación para no saltar la jornada. Log MD/CSV/JSON con hora real, tareas, caja, stock final y rentabilidad del día.
+- App real `/planificacion`: horario editable por tenant/local, tareas apertura/servicio/cierre/limpieza/APPCC con responsable/hora/duración/estado, confirmación del empleado, incidencias y auditoría. Permisos: empleado confirma lo suyo; encargado/gerente/dueño editan y confirman cualquiera de su local; quiosco sin acceso.
+- Operación del día: alertas cola/espera/stock/tareas/incidencias, previsión demanda/personal por hora, stock mínimo y tarea de pedido proveedor revisable, rentabilidad del día con supuestos editables y estado de cierre.
+- Simulación usa la planificación guardada en tenant simulación y confirma tareas allí; reset solo ese tenant.
+- Pendiente documentado sin humo: sensores reales, envío automático a proveedor, previsión con clima/eventos/histórico largo, nómina/convenio, fiscal/pago real validado.

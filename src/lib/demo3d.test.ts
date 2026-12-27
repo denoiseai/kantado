@@ -150,7 +150,7 @@ describe("demo 3D registro", () => {
     expect(bottleneckRecommendations(summary).join(" ")).toContain("parrilla");
     expect(logToMarkdown(events, summary)).toContain("274,35 €");
     expect(logToMarkdown(events, summary)).toContain("Recomendaciones de personal");
-    expect(logToCsv(events)).toContain("00:01:05,65");
+    expect(logToCsv(events)).toContain("12:01:05,65");
     expect(JSON.parse(logToJson(events, summary)).eventos).toHaveLength(2);
   });
 });
@@ -169,5 +169,20 @@ describe("rentabilidad simulación", () => {
     expect(p.fixedCents).toBe(1900);
     expect(p.resultCents).toBeLessThan(0);
     expect(p.breakEvenOrdersPerHour).toBeGreaterThan(10);
+  });
+});
+
+import { DAY_DURATION_SECONDS, DAY_TASKS, demandFactor, formatDayClock, staffHoursUntil, staffScheduled } from "./demo3d";
+describe("jornada 12:00-23:30", () => {
+  it("reloj, picos, turnos y tareas hasta limpieza/cierre", () => {
+    expect(DAY_DURATION_SECONDS).toBe(41400);
+    expect(formatDayClock(0)).toBe("12:00:00");
+    expect(formatDayClock(DAY_DURATION_SECONDS)).toBe("23:30:00");
+    expect(demandFactor(3600)).toBeGreaterThan(demandFactor(5 * 3600));
+    expect(demandFactor(9 * 3600)).toBeGreaterThan(demandFactor(6 * 3600));
+    expect(staffScheduled(2 * 3600).people).toBe(7);
+    expect(staffHoursUntil(DAY_DURATION_SECONDS)).toBeCloseTo(65.5);
+    expect(DAY_TASKS.map((t) => t.category)).toEqual(expect.arrayContaining(["apertura", "mise en place", "APPCC", "limpieza", "basura", "caja", "stock"]));
+    expect(DAY_TASKS.at(-1)?.title).toContain("APPCC cierre");
   });
 });
