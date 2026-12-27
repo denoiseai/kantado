@@ -225,3 +225,10 @@
 - TPV y quiosco comparten pantalla: fila de categorías con imagen, fila de subcategorías con imagen y productos con imagen. Imágenes SVG propias generadas en `public/images/`, sin fotos ni marca de Burger King.
 - Menús precio cerrado: menú hamburguesa y menú ensalada con plato + patatas + bebida, tamaño mediano/grande, bebida refresco/agua, extras queso/bacon/salsa y quitar queso/salsa/nueces/tomate. Precio y stock se calculan en servidor; quitar ingrediente no descuenta ese ingrediente, extra y tamaño grande descuentan stock.
 - Cocina y ticket enseñan tamaño, bebida, extras y sin ingredientes.
+
+## 2026-12-27 — Mongo M0 sin transacciones: pedido quiosco→cocina
+
+- Mongo ya conectado por integración nativa Vercel↔Atlas M0 gratuito, `MONGODB_URI` secreta en producción y carta cargando desde Mongo. Fallo al pedir: «Only servers in a sharded cluster can start a new transaction at the active transaction number»: M0 no soporta transacciones multidocumento y `MongoStore.run` envolvía cada escritura en `session.withTransaction`.
+- Adaptado sin transacciones para todos los flujos demo (pedido, cocina, stock, fichaje, caja): plan mínimo de documentos nuevos/cambiados (`src/lib/mongo-state.ts`), escrituras secuenciales (stock antes que el alta del pedido), CAS por versión `_v` para no pisar escrituras de otro puesto, reintento con estado fresco ante conflicto, compensación en orden inverso si algo falla a mitad, e índices únicos de `clientOrderId`, ticket por local y una caja abierta por local. Pedido duplicado por carrera devuelve el existente sin descontar stock otra vez.
+- Seguridad dinero/stock en lo posible: céntimos enteros, stock nunca negativo (validación repetida en cada reintento), idempotencia por `clientOrderId`. Límite honesto documentado en `docs/arquitectura.md`, AGENTS y `docs/despliegue-gratuito.md`: si el proceso muere entre dos escrituras puede quedar una sin compensar; producción con dinero real exige replica set con transacciones (Atlas de pago o Mongo propio).
+- Probado en local: 16 tests en verde (6 nuevos de plan/CAS/compensación/duplicado), typecheck y build Next en verde.

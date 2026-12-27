@@ -1,56 +1,124 @@
-import { MongoClient, type ClientSession, type Db } from "mongodb";
-import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedUsers, staffView, type CreateOrderInput, type State, type Store, type User } from "./domain";
+import { MongoClient, type Db } from "mongodb";
+import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedUsers, staffView, type CreateOrderInput, type Order, type State, type Store, type User } from "./domain";
+import { applyStatePlan, planStateSave, StateConflictError, STATE_COLLECTIONS, versionKey, type CollectionName } from "./mongo-state";
 
 let clientPromise: Promise<MongoClient> | undefined;
-const COLLECTIONS = ["users", "menuItems", "ingredients", "recipes", "orders", "shifts", "clocks", "cash", "audits"] as const;
+let initPromise: Promise<void> | undefined;
+const COLLECTIONS: CollectionName[] = ["users", "menuItems", "ingredients", "recipes", "orders", "shifts", "clocks", "cash", "audits"];
+
 async function connect() {
   clientPromise ??= new MongoClient(process.env.MONGODB_URI!).connect();
   const client = await clientPromise;
   const database = client.db(process.env.MONGODB_DB || "kantado");
+  initPromise ??= initialize(database).catch((error) => { initPromise = undefined; throw error; });
+  await initPromise;
+  return { client, database };
+}
+
+async function initialize(database: Db) {
   for (const name of COLLECTIONS) {
     await database.collection(name).createIndex({ tenantId: 1, localId: 1, id: 1 }, { unique: true });
   }
+  // Idempotencia de pedido y ticket único por local: la base rechaza duplicados
+  // aunque dos puestos escriban a la vez; el perdedor compensa y reintenta.
   await database.collection("orders").createIndex({ tenantId: 1, clientOrderId: 1 }, { unique: true });
+  try {
+    await database.collection("orders").createIndex(
+      { tenantId: 1, localId: 1, ticketNumber: 1 },
+      { unique: true, name: "ticket_unico_por_local" },
+    );
+  } catch (error) {
+    // Datos demo anteriores con tickets repetidos: no tumbar la demo, pero avisar.
+    console.error("KANTADO: no se pudo crear índice de ticket único", error);
+  }
+  try {
+    // Una sola caja abierta por local, también con escrituras simultáneas.
+    await database.collection("cash").createIndex(
+      { tenantId: 1, localId: 1 },
+      { unique: true, name: "una_caja_abierta_por_local", partialFilterExpression: { closedAt: { $exists: false } } },
+    );
+  } catch (error) {
+    console.error("KANTADO: no se pudo crear índice de caja única abierta", error);
+  }
   await database.collection("users").createIndex({ email: 1 }, { sparse: true });
   // Semilla idempotente: crea lo que falte sin pisar stock ni pedidos existentes.
   const seed: Record<string, { id: string; tenantId: string }[]> = { users: seedUsers, menuItems: seedMenu, ingredients: seedIngredients, recipes: seedRecipes, shifts: seedShifts() };
   for (const [name, docs] of Object.entries(seed)) for (const doc of docs)
-    await database.collection(name).updateOne({ tenantId: doc.tenantId, id: doc.id }, { $setOnInsert: doc }, { upsert: true });
-  return { client, database };
+    await database.collection(name).updateOne({ tenantId: doc.tenantId, id: doc.id }, { $setOnInsert: { ...doc, _v: 0 } }, { upsert: true });
 }
-const clean = <T extends object>(doc: T) => { const { _id, ...rest } = doc as T & { _id?: unknown }; return rest as T; };
-async function loadState(database: Db, session?: ClientSession): Promise<State> {
-  const get = async (name: string) => (await database.collection(name).find({}, { session }).toArray()).map(clean) as never[];
-  const [users, menu, ingredients, recipes, orders, shifts, clocks, cash, audits] = await Promise.all(COLLECTIONS.map(get));
-  return { users, menu, ingredients, recipes, orders, shifts, clocks, cash, audits } as State;
+
+async function loadState(database: Db): Promise<{ state: State; versions: Map<string, number | undefined> }> {
+  const versions = new Map<string, number | undefined>();
+  const byCollection = new Map<string, unknown[]>();
+  await Promise.all(STATE_COLLECTIONS.map(async ({ name }) => {
+    const docs = await database.collection(name).find({}).toArray();
+    byCollection.set(name, docs.map((doc) => {
+      const { _id, _v, ...rest } = doc as unknown as Record<string, unknown> & { id: string; tenantId: string };
+      versions.set(versionKey(name, rest as { id: string; tenantId: string }), typeof _v === "number" ? _v : undefined);
+      return rest;
+    }));
+  }));
+  const state = {
+    users: byCollection.get("users"), menu: byCollection.get("menuItems"),
+    ingredients: byCollection.get("ingredients"), recipes: byCollection.get("recipes"),
+    orders: byCollection.get("orders"), shifts: byCollection.get("shifts"),
+    clocks: byCollection.get("clocks"), cash: byCollection.get("cash"), audits: byCollection.get("audits"),
+  } as State;
+  return { state, versions };
 }
-async function saveState(database: Db, state: State, session?: ClientSession) {
-  const byCollection: Record<string, { id: string; tenantId: string }[]> = { users: state.users, menuItems: state.menu, ingredients: state.ingredients, recipes: state.recipes, orders: state.orders, shifts: state.shifts, clocks: state.clocks, cash: state.cash, audits: state.audits };
-  for (const [name, docs] of Object.entries(byCollection)) for (const doc of docs)
-    await database.collection(name).replaceOne({ tenantId: doc.tenantId, id: doc.id }, doc, { upsert: true, session });
-}
+
+const isDuplicateKey = (error: unknown) =>
+  typeof error === "object" && error !== null && (error as { code?: number }).code === 11000;
+
 export class MongoStore implements Store {
-  private async run<T>(fn: (state: State) => T): Promise<T> {
-    const { client, database } = await connect();
-    const session = client.startSession();
-    try {
-      let result!: T;
-      await session.withTransaction(async () => {
-        const state = await loadState(database, session);
-        result = fn(state);
-        await saveState(database, state, session);
-      });
-      return result;
-    } finally { await session.endSession(); }
+  /**
+   * Sin transacciones multi-documento: Atlas M0 gratuito no las soporta
+   * («Only servers in a sharded cluster can start a new transaction...»).
+   * Escrituras secuenciales idempotentes con CAS por versión, compensación
+   * si algo falla a mitad y reintento con estado fresco ante conflicto.
+   * Producción con dinero real: replica set con transacciones.
+   */
+  private async run<T>(fn: (state: State) => T, duplicateOrder?: { tenantId: string; clientOrderId: string }): Promise<T> {
+    const { database } = await connect();
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { state, versions } = await loadState(database);
+      const before = structuredClone(state);
+      const result = fn(state);
+      const plan = planStateSave(before, state);
+      if (!plan.length) return result;
+      try {
+        await applyStatePlan(database as never, plan, versions);
+        return result;
+      } catch (error) {
+        lastError = error;
+        if (duplicateOrder && isDuplicateKey(error)) {
+          // Otro puesto ganó la carrera con el mismo clientOrderId (o ticket):
+          // si el pedido ya existe, devolverlo sin descontar stock otra vez.
+          const existing = await database.collection("orders").findOne({
+            tenantId: duplicateOrder.tenantId, clientOrderId: duplicateOrder.clientOrderId,
+          });
+          if (existing) {
+            const { _id, _v, ...order } = existing as unknown as Record<string, unknown>;
+            return order as T;
+          }
+        }
+        if (error instanceof StateConflictError || isDuplicateKey(error)) continue;
+        throw error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("No se pudo guardar: conflicto repetido, inténtalo otra vez");
   }
   private async read<T>(fn: (state: State) => T): Promise<T> {
     const { database } = await connect();
-    return fn(await loadState(database));
+    return fn((await loadState(database)).state);
   }
   async userById(id: string) { return this.read((s) => s.users.find((u) => u.id === id) ?? null); }
   async userByEmail(email: string) { return this.read((s) => s.users.find((u) => u.email?.toLowerCase() === email.toLowerCase()) ?? null); }
   async menu(user: User) { return this.read((s) => menuWithStock(s, user)); }
-  async createOrder(user: User, input: CreateOrderInput) { return this.run((s) => createOrderInState(s, user, input)); }
+  async createOrder(user: User, input: CreateOrderInput): Promise<Order> {
+    return this.run((s) => createOrderInState(s, user, input), { tenantId: user.tenantId, clientOrderId: input.clientOrderId });
+  }
   async orders(user: User) { return this.read((s) => { requireCan(user, "order:read"); return s.orders.filter((o) => o.tenantId === user.tenantId && o.localId === user.localId).slice().reverse(); }); }
   async advance(user: User, orderId: string, station?: string) { return this.run((s) => advanceOrderInState(s, user, orderId, station)); }
   async inventory(user: User) { return this.read((s) => { requireCan(user, "stock:read"); return { ingredients: s.ingredients.filter((i) => i.tenantId === user.tenantId && i.localId === user.localId), recipes: s.recipes.filter((r) => r.tenantId === user.tenantId && r.localId === user.localId), menu: menuWithStock(s, user) }; }); }
