@@ -104,3 +104,4 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
 
 .demo3d-plan{background:#eff6ff;border:1px solid #bfdbfe;border-radius:15px;padding:10px 12px;margin:0 0 11px;display:grid;gap:6px}.demo3d-plan>span{font-size:12px;font-weight:900}.demo3d-plan p{margin:0;background:white;border-radius:9px;padding:7px 8px;font-size:12px}.demo3d-plan p small{display:block;color:#475569;margin-top:2px}.demo3d-plan p.hecha{opacity:.62}.demo3d-plan p.en\ curso{outline:2px solid #f59e0b}
 @media(max-width:700px){.demo3d-panel.closed .demo3d-plan{display:none}}
+.notice{margin-top:24px;max-width:640px}.notice h1{font-size:32px;margin:0 0 12px}.buttonlink{display:inline-block;border:1px solid #d8c49c;border-radius:12px;padding:12px 16px;background:white;color:#21160a;font-weight:700;text-decoration:none}

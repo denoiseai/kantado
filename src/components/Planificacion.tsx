@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { demoAdminEmailForPlanning, planningAccessMessage, type PlanningSession } from "@/lib/planning-access";
 
 type Task = { id: string; startTime: string; durationMinutes: number; title: string; category: string; ownerId: string; ownerLabel: string; status: string; confirmedBy?: string; note?: string };
 type Employee = { id: string; name: string; role: string };
@@ -24,27 +25,53 @@ export default function Planificacion() {
   const [drafts, setDrafts] = useState<Record<string, Task>>({});
   const [newTask, setNewTask] = useState({ startTime: "12:00", durationMinutes: 15, title: "", category: "limpieza", ownerId: "" });
   const [incident, setIncident] = useState({ title: "", category: "limpieza", severity: "media" });
+  const [needsLogin, setNeedsLogin] = useState<PlanningSession | undefined>(undefined);
+  const [entering, setEntering] = useState(false);
 
   const load = useCallback(async () => {
     const [a, b] = await Promise.all([fetch("/api/planning"), fetch("/api/operations")]);
-    if (a.status === 401) { location.href = "/login?next=/planificacion"; return; }
+    if (a.status === 401 || a.status === 403) {
+      const me = await fetch("/api/auth/me").then((r) => r.ok ? r.json() : null).catch(() => null);
+      setNeedsLogin(me?.user ?? null); setError(""); return;
+    }
     const pa = await a.json(); const ob = await b.json();
-    if (!a.ok) { setError(pa.error); return; }
+    if (!a.ok) { setError("No se ha podido cargar la planificación. Prueba otra vez."); return; }
+    setNeedsLogin(undefined);
     setPlan(pa); setDrafts(Object.fromEntries(pa.tasks.map((t: Task) => [t.id, t])));
     if (b.ok) setOps(ob);
     setNewTask((x) => ({ ...x, ownerId: x.ownerId || pa.me.id }));
   }, []);
+  async function enterDemoAdmin(email: string) {
+    setEntering(true); setError("");
+    const r = await fetch("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "kantado123" }) });
+    if (!r.ok) { setEntering(false); setError("No se ha podido entrar como admin demo. Entra como personal."); return; }
+    await load(); setEntering(false);
+  }
   useEffect(() => { load(); }, [load]);
 
   async function post(body: unknown, ok: string) {
     setError(""); setMessage("");
     const r = await fetch("/api/planning", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json();
+    if (r.status === 401 || r.status === 403) { await load(); return; }
     if (!r.ok) { setError(d.error); return; }
     setMessage(ok); await load();
   }
 
-  if (!plan) return <main><header className="top"><strong>KANTADO Planificación</strong><a href="/">Inicio</a></header>{error ? <p className="error">{error}</p> : <p>Cargando jornada…</p>}</main>;
+  if (!plan) {
+    const demoAdminEmail = demoAdminEmailForPlanning(needsLogin);
+    return <main><header className="top"><strong>KANTADO Planificación</strong><a href="/">Inicio</a></header>
+      {needsLogin !== undefined ? <section className="card notice"><h1>Planificación del personal</h1>
+        <p>{planningAccessMessage(needsLogin)}</p>
+        {error && <p>{error}</p>}
+        <div className="actions">
+          {demoAdminEmail && <button disabled={entering} onClick={() => enterDemoAdmin(demoAdminEmail)}>{entering ? "Entrando…" : "Entrar como admin demo"}</button>}
+          <a className="buttonlink" href="/login?next=/planificacion">Entrar como personal</a>
+        </div>
+        {demoAdminEmail && <p className="muted">Admin demo solo para el restaurante ficticio.</p>}
+      </section> : error ? <section className="card notice"><p>{error}</p><button onClick={load}>Probar otra vez</button></section> : <p>Cargando jornada…</p>}
+    </main>;
+  }
   const settings = plan.settings;
   return <main>
     <header className="top"><strong>KANTADO Planificación</strong><span>{plan.date}</span><a href="/">Inicio</a></header>

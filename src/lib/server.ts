@@ -15,5 +15,6 @@ export async function currentUser(req: Request) {
 export { publicUser, hashSecret };
 export function jsonError(e: unknown) {
   const message = e instanceof Error ? e.message : "Error";
-  return Response.json({ error: message }, { status: message === "Entra primero" ? 401 : 400 });
+  const status = message === "Entra primero" ? 401 : message.startsWith("Sin permiso") ? 403 : 400;
+  return Response.json({ error: message, ...(status === 403 ? { code: "sin_permiso" } : {}) }, { status });
 }
