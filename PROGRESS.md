@@ -340,3 +340,4 @@
 - Probado local: 47 tests, typecheck y build verdes. Pendiente al escribir: GitHub, Vercel y verificación pública.
 
 - Documentación GitHub: README enlaza demo y nuevo `docs/simulador-3d.md` con simulador, tenant real, rentabilidad, plano, log, cómo probar y límites honestos.
+- Verificación pública 2026-12-27 noche: despliegue Vercel `dpl_4xbSCGj7YzadbAgkPb3q6QBQBJFG` READY; `/demo-3d` 200 con «Ventas sesión» y «Rentabilidad sesión». Tenant simulación: pedido real K-5810 avanzado por estación y pase a `entregado`; vista `delivered=1`, activos 15. WebGL/cámara/etiquetas en móvil quedan para confirmación visual de Ángel.
