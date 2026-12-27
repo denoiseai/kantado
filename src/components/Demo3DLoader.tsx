@@ -18,6 +18,10 @@ class Demo3DErrorBoundary extends Component<{ children: ReactNode }, { failed: b
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  componentDidCatch(error: Error) {
+    // El error real a consola: sin esto un fallo de código se disfraza de memoria.
+    console.error("KANTADO 3D no ha cargado:", error);
+  }
   render() {
     if (!this.state.failed) return this.props.children;
     return (

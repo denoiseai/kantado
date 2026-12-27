@@ -361,6 +361,7 @@ export default function Demo3D() {
     controlsRef.current.spawn = () => spawnCustomer(false);
     // Sin clientes al cargar: los 5 empleados ya están fichados en TPV, parrilla, montaje, fritos y sala.
 
+    let viewportAspect = 1;
     const resize = () => {
       const width = mount.clientWidth || 1; const height = mount.clientHeight || 1;
       renderer.setSize(width, height, false);
@@ -373,7 +374,7 @@ export default function Demo3D() {
     const observer = new ResizeObserver(resize); observer.observe(mount);
 
     let dragging = false; let lastX = 0; let lastY = 0;
-    let yaw = 0.72; let pitch = 0.72; let distance = 31; let viewportAspect = 1;
+    let yaw = 0.72; let pitch = 0.72; let distance = 31;
     const pointerDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastY = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); };
     const pointerMove = (e: PointerEvent) => {
       if (!dragging) return;

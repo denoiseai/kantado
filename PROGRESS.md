@@ -351,3 +351,8 @@
 - Three.js con carga diferida tras pantalla «Cargando restaurante 3D…» y error boundary con reintento normal/ligero.
 - Probado local: 51 tests (4 nuevos de calidad), typecheck y build verdes; chunk 3D diferido de unos 652 KB sin comprimir / 171 KB gzip; humo HTTP local `/demo-3d` 200. Pendiente al escribir: GitHub, Vercel y confirmación en el móvil de Ángel.
 - Verificación final arreglo móvil: GitHub main `99715d11ab0da719ec0657d9255aded823ecba47`; Vercel producción `dpl_B2Jv4oSAFDCPjG4FkmkiAVUZvyrr` READY con alias https://kantado.vercel.app. Público `/demo-3d` y `/demo-3d?ligero=1` 200 con pantalla de carga y modo ligero; inicio y `/kiosko` 200. Confirmación WebGL final pendiente en el Chrome móvil de Ángel.
+
+## 2026-12-27 — Demo 3D: causa real de «No se ha podido cargar el 3D»
+- Tras el modo ligero seguía cayendo en navegador real y con `?ligero=1`. No era memoria ni WebGL ni API: reproducido en Chrome headless local, consola `ReferenceError: Cannot access 'viewportAspect' before initialization` en `Demo3D.useEffect.resize`. La primera llamada `resize()` asignaba `viewportAspect` antes de su declaración `let` (TDZ); el error boundary lo disfrazaba de memoria.
+- Arreglo: `let viewportAspect = 1` declarado antes de `resize()`; error boundary registra el error real en consola; test de regresión `src/lib/demo3d-load.test.ts` (declaración antes de la primera llamada).
+- Probado: 52 tests, typecheck y build verdes; Chrome headless móvil contra build local: canvas 412×915, restaurante visible en captura, panel con ventas/en marcha, sin errores de consola (solo aviso deprecación THREE.Clock). HTTP 200 solo no vale como prueba del 3D.
