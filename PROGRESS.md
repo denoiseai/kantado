@@ -350,3 +350,4 @@
 - Pausa al ocultar la pestaña o salir de pantalla; si un equipo no ligero va lento de forma sostenida, pasa una vez a modo ligero.
 - Three.js con carga diferida tras pantalla «Cargando restaurante 3D…» y error boundary con reintento normal/ligero.
 - Probado local: 51 tests (4 nuevos de calidad), typecheck y build verdes; chunk 3D diferido de unos 652 KB sin comprimir / 171 KB gzip; humo HTTP local `/demo-3d` 200. Pendiente al escribir: GitHub, Vercel y confirmación en el móvil de Ángel.
+- Verificación final arreglo móvil: GitHub main `99715d11ab0da719ec0657d9255aded823ecba47`; Vercel producción `dpl_B2Jv4oSAFDCPjG4FkmkiAVUZvyrr` READY con alias https://kantado.vercel.app. Público `/demo-3d` y `/demo-3d?ligero=1` 200 con pantalla de carga y modo ligero; inicio y `/kiosko` 200. Confirmación WebGL final pendiente en el Chrome móvil de Ángel.
