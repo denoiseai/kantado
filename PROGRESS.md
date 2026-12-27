@@ -323,3 +323,11 @@
 - Se mantiene simulación nivel dios, tenant simulación real, log descargable, personal polivalente, stock, basura, monitores y carriles etiquetados.
 - Probado en local: 46 tests en verde (4 nuevos de plano), typecheck y build Next en verde. Pendiente al escribir esto: subir a GitHub, desplegar Vercel y verificar `/demo-3d` en público; animación WebGL final en móvil de Ángel.
 - Verificación final: GitHub main `0d0e07e949f24afd74c23165c166ddcc69587c1b`; Vercel producción `dpl_8av8aUrpyuR4md5fqZPBiEWWTDyf` READY con alias https://kantado.vercel.app. Público comprobado: `/demo-3d` muestra «Plano real · pedido oeste · recogida este · cocina lineal», inicio y `/kiosko` cargan. Sin tocar secretos ni otros proyectos. Animación WebGL final pendiente de ver en móvil de Ángel.
+
+## 2026-12-27 — Demo 3D móvil: métricas de sesión y encuadre
+- Captura móvil de Ángel: ventas 66.956,65 €, entregados 0, etiquetas solapadas, cocina apretada y panel tapando media pantalla.
+- Ventas/entregados del panel son solo de la sesión actual, deduplicados por cliente/pedido; `placeOrder` no puede contar dos veces. Tenant simulación expone `delivered` y ventas solo desde el último reset; reset recarga la demo y vuelve a cero.
+- Entrega robusta: si el cliente no llega a recogida, al oír su código se le lleva al punto de entrega y el TPV entrega; entregados y espera cuentan una sola vez.
+- Cámara móvil vertical: FOV y distancia según aspecto para encuadrar el restaurante entero; cocina/recogida/quiosco más lejos en vertical.
+- Etiquetas 3D más pequeñas y textos cortos; panel plegado por defecto en móvil y cerrado compacto.
+- Probado local: 46 tests, typecheck y build verdes. Pendiente al escribir: GitHub, Vercel y verificación pública de entrega real.

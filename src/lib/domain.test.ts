@@ -165,7 +165,15 @@ describe("tenant simulación 3D", () => {
     await s.advance(simKitchen, simOrder.id, "fritura");
     await s.advance(simKitchen, simOrder.id, "fritura");
     expect((await s.simulation()).orders[0].status).toBe("listo");
+    await s.advance(simKitchen, simOrder.id, "pase");
+    const deliveredView = await s.simulation();
+    expect(deliveredView.orders[0].status).toBe("entregado");
+    expect(deliveredView.delivered).toBe(1);
+    expect(deliveredView.salesCents).toBe(simOrder.totalCents);
+    expect(deliveredView.active).toBe(0);
     const reset = await s.resetSimulation(simAdmin);
+    expect(reset.salesCents).toBe(0);
+    expect(reset.delivered).toBe(0);
     expect(reset.removedOrders).toBe(1);
     expect((await s.simulation()).orders).toHaveLength(0);
     expect((await s.orders(demoKiosk)).map((o) => o.id)).toEqual([demoOrder.id]);

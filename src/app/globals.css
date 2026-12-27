@@ -77,3 +77,13 @@ label{display:block;margin:12px 0;font-weight:700}input,select{display:block;wid
 .demo3d-staff{display:grid;gap:4px;background:white;border:1px solid #ead9bd;border-radius:13px;padding:10px 11px;margin:0 0 11px;font-size:12px}
 .demo3d-staff span{color:#5b4a35}
 @media(max-width:700px){.demo3d-panel.closed .demo3d-staff{display:none}}
+
+/* Móvil: panel plegado de verdad y cocina legible sin tapar la escena */
+@media(max-width:700px){
+ .demo3d-panel{max-height:52dvh}
+ .demo3d-panel.closed{max-height:132px;padding:9px;overflow:hidden}
+ .demo3d-panel.closed .demo3d-event{margin:7px 0;padding:8px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .demo3d-panel.closed .demo3d-bottleneck,.demo3d-panel.closed .demo3d-kitchen-detail,.demo3d-panel.closed .demo3d-controls.log{display:none}
+ .demo3d-stats span{font-size:9px}
+ .demo3d-header{top:8px}
+}

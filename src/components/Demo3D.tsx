@@ -94,7 +94,7 @@ export default function Demo3D() {
     staff: [], kitchenDetail: "Parrilla y montaje esperando comandas",
   });
   const [demandMode, setDemandMode] = useState<DemandMode>("normal");
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 700);
   const [copied, setCopied] = useState(false);
   const controlsRef = useRef({
     paused, speed, cameraMode, demandMode, spawn: () => {},
@@ -205,6 +205,8 @@ export default function Demo3D() {
     let sequence = 0;
     let salesCents = 0;
     let served = 0;
+    const countedSales = new Set<number>();
+    const countedDeliveries = new Set<number>();
     let waitTotal = 0;
     let event = "Equipo fichado: TPV, parrilla, montaje, fritos y sala · abriendo";
     const supplies = createDemoSupplies();
@@ -327,13 +329,16 @@ export default function Demo3D() {
     const resize = () => {
       const width = mount.clientWidth || 1; const height = mount.clientHeight || 1;
       renderer.setSize(width, height, false);
-      camera.aspect = width / height; camera.updateProjectionMatrix();
+      viewportAspect = width / height;
+      camera.aspect = viewportAspect;
+      camera.fov = viewportAspect < 0.75 ? 62 : viewportAspect < 1.1 ? 55 : 48;
+      camera.updateProjectionMatrix();
     };
     resize();
     const observer = new ResizeObserver(resize); observer.observe(mount);
 
     let dragging = false; let lastX = 0; let lastY = 0;
-    let yaw = 0.72; let pitch = 0.72; let distance = 31;
+    let yaw = 0.72; let pitch = 0.72; let distance = 31; let viewportAspect = 1;
     const pointerDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastY = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); };
     const pointerMove = (e: PointerEvent) => {
       if (!dragging) return;
@@ -343,7 +348,7 @@ export default function Demo3D() {
       controlsRef.current.cameraMode = "general"; setCameraMode("general");
     };
     const pointerUp = () => { dragging = false; };
-    const wheel = (e: WheelEvent) => { e.preventDefault(); distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.018, 13, 38); };
+    const wheel = (e: WheelEvent) => { e.preventDefault(); distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.018, 13, 52); };
     renderer.domElement.addEventListener("pointerdown", pointerDown);
     renderer.domElement.addEventListener("pointermove", pointerMove);
     renderer.domElement.addEventListener("pointerup", pointerUp);
@@ -504,6 +509,7 @@ export default function Demo3D() {
     };
 
     const placeOrder = (actor: Actor) => {
+      if (actor.order || countedSales.has(actor.id)) return;
       actor.order = createGroupOrder(actor.id, actor.partySize);
       actor.boxes = createOrderBoxes(actor.order, actor.allergy).map((box) => ({ ...box, state: "cocina" as const }));
       actor.assemblyRemaining = 18 + actor.boxes.length * 9;
@@ -512,6 +518,7 @@ export default function Demo3D() {
         return { ...task, label: actor.allergy && task.station === "montaje" ? `${task.label} · ALERGIA sin queso` : task.label, total: seconds, remaining: seconds, state: "cola" as TaskState };
       });
       actor.status = "recibido";
+      countedSales.add(actor.id);
       salesCents += actor.order.totalCents;
       if (actor.payment === "efectivo") cashCents += actor.order.totalCents;
       else cardCents += actor.order.totalCents;
@@ -1242,8 +1249,16 @@ export default function Demo3D() {
             const customer = cashier.actor;
             cashier.group.rotation.y = -Math.PI / 2;
             const deliverySpot = customer.channel === "online" ? v(LAYOUT.onlineX, LAYOUT.counterCustomerZ) : v(LAYOUT.pickupX, LAYOUT.counterCustomerZ);
+            if (customer.phase !== "recoge") {
+              customer.phase = "recoge"; customer.waitingSeated = false;
+              setPath(customer, [v(deliverySpot.x, LAYOUT.waitAisleZ), deliverySpot]);
+            }
+            cashier.timer += dt;
+            if (cashier.timer > 45 && customer.group.position.distanceTo(deliverySpot) >= 1.15) {
+              customer.group.position.copy(deliverySpot); customer.path = [];
+              event = `${customer.order?.code} llega a recogida al oír su código`;
+            }
             if (customer.phase === "recoge" && customer.group.position.distanceTo(deliverySpot) < 1.15) {
-              cashier.timer += dt;
               if (cashier.timer > 8) {
                 cashier.tray.visible = false;
                 cashier.tray.scale.setScalar(1);
@@ -1251,7 +1266,7 @@ export default function Demo3D() {
                 customer.cup.visible = false;
                 customer.label.visible = false;
                 customer.status = "entregado"; customer.deliveredAt = elapsed;
-                served += 1; waitTotal += elapsed - customer.bornAt;
+                if (!countedDeliveries.has(customer.id)) { countedDeliveries.add(customer.id); served += 1; waitTotal += elapsed - customer.bornAt; }
                 if (customer.channel === "online") {
                   customer.bag.visible = true; customer.tray.visible = false;
                   customer.phase = "sale";
@@ -1557,16 +1572,18 @@ export default function Demo3D() {
       const mode = controlsRef.current.cameraMode;
       if (mode === "auto") {
         const angle = elapsed * 0.008 + 0.7;
-        desiredCamera.set(Math.sin(angle) * 27, 16, Math.cos(angle) * 27);
+        const radius = viewportAspect < 0.75 ? 40 : viewportAspect < 1.1 ? 34 : 27;
+        desiredCamera.set(Math.sin(angle) * radius, viewportAspect < 0.75 ? 27 : 16, Math.cos(angle) * radius);
         lookAt.lerp(new THREE.Vector3(0, 0.8, -0.6), 0.04);
       } else if (mode === "quiosco") {
-        desiredCamera.set(-13, 7.5, 8.5); lookAt.lerp(new THREE.Vector3(-6.8, 1, -0.4), 0.05);
+        desiredCamera.set(viewportAspect < 0.75 ? -17 : -13, viewportAspect < 0.75 ? 12 : 7.5, viewportAspect < 0.75 ? 13 : 8.5); lookAt.lerp(new THREE.Vector3(-6.8, 1, -0.4), 0.05);
       } else if (mode === "cocina") {
-        desiredCamera.set(4.5, 7.5, 3.5); lookAt.lerp(new THREE.Vector3(-3.2, 1.4, -6.2), 0.05);
+        desiredCamera.set(viewportAspect < 0.75 ? 7 : 4.5, viewportAspect < 0.75 ? 13 : 7.5, viewportAspect < 0.75 ? 8 : 3.5); lookAt.lerp(new THREE.Vector3(-1.6, 1.2, -5.8), 0.05);
       } else if (mode === "recogida") {
-        desiredCamera.set(5.4, 6.2, 4.8); lookAt.lerp(new THREE.Vector3(3.2, 1.8, -4.3), 0.05);
+        desiredCamera.set(viewportAspect < 0.75 ? 8 : 5.4, viewportAspect < 0.75 ? 11 : 6.2, viewportAspect < 0.75 ? 9 : 4.8); lookAt.lerp(new THREE.Vector3(3.2, 1.8, -4.3), 0.05);
       } else {
-        desiredCamera.set(Math.sin(yaw) * Math.cos(pitch) * distance, Math.sin(pitch) * distance, Math.cos(yaw) * Math.cos(pitch) * distance);
+        const framedDistance = viewportAspect < 0.75 ? Math.max(distance, 42) : viewportAspect < 1.1 ? Math.max(distance, 35) : distance;
+        desiredCamera.set(Math.sin(yaw) * Math.cos(pitch) * framedDistance, Math.sin(pitch) * framedDistance, Math.cos(yaw) * Math.cos(pitch) * framedDistance);
         lookAt.lerp(new THREE.Vector3(0, 0.8, -0.6), 0.05);
       }
       camera.position.lerp(desiredCamera, mode === "auto" ? 0.025 : 0.055);
@@ -1625,7 +1642,8 @@ export default function Demo3D() {
             location.href = "/login?next=/demo-3d";
             return;
           }
-          window.alert(`Tenant simulación reiniciado: ${data.removedOrders} pedidos borrados.`);
+          window.alert(`Tenant simulación reiniciado: ${data.removedOrders} pedidos borrados. Ventas y entregados vuelven a cero.`);
+          location.reload();
         }}
       />
     </section>

@@ -37,8 +37,8 @@ export function Demo3DPanel(props: {
   return (
     <aside className={`demo3d-panel ${panelOpen ? "open" : "closed"}`}>
       <div className="demo3d-stats">
-        <div><span>Ventas</span><strong>{formatEuro(panel.salesCents)}</strong></div>
-        <div><span>Entregados</span><strong>{panel.served}</strong></div>
+        <div><span>Ventas sesión</span><strong>{formatEuro(panel.salesCents)}</strong></div>
+        <div><span>Entregados sesión</span><strong>{panel.served}</strong></div>
         <div><span>En marcha</span><strong>{panel.active}</strong></div>
         <div><span>Espera media</span><strong>{panel.averageSeconds ? formatClock(panel.averageSeconds) : "—"}</strong></div>
       </div>

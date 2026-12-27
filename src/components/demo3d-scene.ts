@@ -34,11 +34,11 @@ export function textSprite(text: string, scale = 1, background = "#21160a", fore
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, 256, 66);
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
-  sprite.scale.set(2.2 * scale, 0.55 * scale, 1);
+  sprite.scale.set(1.55 * scale, 0.39 * scale, 1);
   return sprite;
 }
 export function setLabel(sprite: THREE.Sprite, text: string, background: string, foreground = "#ffffff") {
-  const fresh = textSprite(text, 0.62, background, foreground);
+  const fresh = textSprite(text, 0.52, background, foreground);
   sprite.material.map?.dispose();
   sprite.material.map = fresh.material.map;
   fresh.material.dispose();
@@ -100,8 +100,8 @@ export function makePerson(color: number, staff = false) {
   });
   box(wheelchair, [0.5, 0.05, 0.24], [0, 0.14, 0.42], 0x475569);
   wheelchair.visible = false; group.add(wheelchair);
-  const label = textSprite("", 0.62, "#ffffff", "#21160a");
-  label.position.y = 2.45; label.visible = false; group.add(label);
+  const label = textSprite("", 0.52, "#ffffff", "#21160a");
+  label.position.y = 2.38; label.visible = false; group.add(label);
   return { group, body, leftArm, rightArm, leftLeg, rightLeg, tray, carry, cup, bag, wheelchair, label };
 }
 
@@ -160,7 +160,7 @@ export function buildRestaurant(scene: THREE.Scene) {
   signAt("CÁMARA 3°C", -11.05, 2.7, -7.45, 0.62, "#0369a1");
   box(root, [1.25, 2.35, 1.05], [-9.75, 1.18, -7.65], 0xe0f2fe);
   box(root, [0.95, 1.8, 0.08], [-9.75, 1.15, -7.08], 0x38bdf8);
-  signAt("CONGELADOR -18°C", -9.65, 2.7, -7.45, 0.66, "#075985");
+  signAt("CONGELADOR", -9.65, 2.7, -7.45, 0.66, "#075985");
   for (let shelf = 0; shelf < 3; shelf++) {
     box(root, [0.75, 0.08, 3.1], [-11.45, 0.55 + shelf * 0.62, -5.15], 0x92400e);
     for (let i = 0; i < 5; i++) {
@@ -170,7 +170,7 @@ export function buildRestaurant(scene: THREE.Scene) {
   }
   signAt("ALMACÉN SECO", -10.7, 2.55, -5.0, 0.72, "#92400e");
   box(root, [1.25, 2.25, 0.14], [-9.8, 1.13, -8.38], 0x475569);
-  signAt("PROVEEDOR · PUERTA TRASERA", -9.8, 2.62, -8.2, 0.62, "#475569");
+  signAt("PROVEEDOR", -9.8, 2.62, -8.2, 0.62, "#475569");
   // Mesa de preparación entre almacén y línea caliente.
   box(root, [1.15, 1.0, 2.2], [-7.55, 0.52, -6.25], 0x94a3b8);
   box(root, [1.28, 0.12, 2.35], [-7.55, 1.08, -6.25], 0xe2e8f0);

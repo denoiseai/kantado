@@ -368,7 +368,9 @@ export function simulationViewInState(state: State) {
     ingredients: state.ingredients.filter((i) => i.tenantId === sim.tenantId && i.localId === sim.localId),
     cash: state.cash.filter((c) => c.tenantId === sim.tenantId && c.localId === sim.localId),
     staff: state.users.filter((u) => u.tenantId === sim.tenantId && u.localId === sim.localId).map(publicUser),
+    // Solo tenant simulación desde el último reset: reset borra sus pedidos.
     salesCents: orders.reduce((sum, order) => sum + order.totalCents, 0),
+    delivered: orders.filter((order) => order.status === "entregado").length,
     active: orders.filter((order) => order.status !== "entregado").length,
   };
 }
