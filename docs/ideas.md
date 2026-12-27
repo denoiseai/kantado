@@ -35,6 +35,7 @@ Principio: todo junto, sin peaje por pantalla ni por pedido propio, abierto AGPL
 | Copias y restauración probada | MVP | Copia que existe pero no restaura cuando hace falta |
 | Hardware barato certificado por nosotros | Después | Comprar aparatos caros o que no funcionan |
 | Soporte por Muse con diagnóstico | Después | Llamar a soporte y explicar el fallo desde cero |
+| APPCC e ISO: temperaturas, limpieza, trazabilidad, incidencias | MVP (registros) y después (sensores/auditoría) | Carpetas de papel sin rellenar hasta la inspección |
 
 ## MVP: lo que tiene que estar para vender
 
@@ -115,6 +116,21 @@ Copia automática de los datos del tenant y prueba periódica de restauración e
 
 MVP: cuadro, fichaje, quién está dónde, alertas básicas, coste en vivo y exportación. Después: turnos propuestos según previsión de ventas, con el gerente confirmando siempre.
 
+### 15. APPCC e ISO: registros que se hacen solos de lo fácil que es hacerlos
+
+Ángel (2026-12-27) preguntó si hay ISO que regule la hostelería. Lo obligatorio en España es el APPCC y la higiene alimentaria; la ISO es voluntaria. Detalle completo en el README, sección «APPCC e ISO». En resumen:
+
+- **Temperaturas** de cámaras, congeladores, vitrinas y conservación, con rango seguro, aviso fuera de rango, responsable y hora. Manual rápido en MVP; sondas/sensores después, sin inventar datos sin sensor.
+- **Limpieza** por zona y turno, quién y cuándo, foto opcional, y lo no hecho en rojo antes del cierre.
+- **Trazabilidad de lotes y proveedores**: entrada con proveedor, lote, caducidad y albarán en foto; del plato vendido al lote usado, y ante alerta sanitaria, qué lotes, platos y fechas están afectados.
+- **Alérgenos** por plato e ingrediente en quiosco, QR y online, con aviso de revisar si cambia proveedor o receta.
+- **Incidencias y acciones correctoras**: qué pasó, producto afectado, decisión, responsable y comprobación de cierre. Incidencia sin acción correctora = abierta y visible.
+- **Formación de manipulador** y renovaciones enlazadas con personal, con avisos de caducidad.
+- Correcciones con motivo y auditoría, también sin internet, y exportación para inspección o auditor.
+- **Preparación, no certificación**: registros alineados con ISO 22000 (inocuidad), ISO 9001 (calidad), UNE 167012 (hostelería en España) y Q Calidad Turística (ICTE). Certifica una entidad externa tras auditar el restaurante real; KANTADO no promete el sello.
+
+MVP: registros manuales rápidos y exportación. Después: sensores automáticos, alertas sanitarias por lote y panel de preparación de auditoría.
+
 ## Después: cuando el MVP ya vende
 
 ### 14. Aviso al cliente por WhatsApp
@@ -174,6 +190,7 @@ El gerente describe el fallo a Muse y Muse mira el diagnóstico del puesto: cone
 - Previsiones exactas: la IA propone con datos del local y el humano confirma.
 - Producción sin un restaurante real probándolo en servicio, con corte de internet incluido.
 - Invisibilidad ni trucos fiscales: todo cobro deja registro y la salida con datos es para el dueño, no para esconder ventas.
+- Certificación ISO 22000, ISO 9001, UNE 167012 ni Q Calidad Turística: KANTADO prepara registros y trazabilidad; certifica una entidad externa tras auditar el restaurante real.
 
 ## Orden sugerido
 

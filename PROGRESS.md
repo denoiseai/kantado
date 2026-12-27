@@ -84,3 +84,11 @@
 - Detallado en README (sección «Personal: cuadro, fichaje y estaciones») y en `docs/ideas.md`: cuadro de turnos visual por día/semana/local y consolidado de cadena, fichaje de entrada/salida/pausas con PIN o QR conforme al registro horario en España y sin internet, quién está ahora y en qué estación (cocina, barra, sala, quiosco, caja, reparto), cambios de estación durante el turno registrados, alertas de falta/retraso/exceso de horas/descanso corto/estación descubierta, coste laboral en vivo contra ventas por local y consolidado, informe de cierre de turno y exportación del registro horario para gestoría e inspección.
 - MVP: cuadro, fichaje, quién está dónde, alertas básicas, coste en vivo y exportación. Después: turnos propuestos según previsión, siempre con confirmación del gerente. Sin prometer nóminas completas.
 - Pendiente: diseñar modelo de datos de personal/turnos/fichaje/estaciones y tests de registro horario y aislamiento por tenant/local; no bloquea montar quiosco + cocina + TPV.
+
+## 2026-12-27 — APPCC e ISO
+
+- Ángel preguntó si hay algún ISO que regule la hostelería. Aclarado en README: lo obligatorio en España es el APPCC y la higiene alimentaria; la ISO es voluntaria.
+- Añadido módulo Calidad y APPCC (`/calidad`) en README, `docs/ideas.md` y AGENTS: registros de temperaturas, limpieza por zona/turno, trazabilidad de lotes y proveedores, alérgenos, incidencias y acciones correctoras, formación de manipulador enlazada con personal, correcciones con motivo y auditoría, sin internet también, y exportación para inspección o auditor.
+- Preparación para ISO 22000, ISO 9001, UNE 167012 y Q Calidad Turística sin prometer certificación: certifica una entidad externa tras auditar el restaurante real.
+- MVP: registros manuales rápidos y exportación. Después: sondas/sensores, alertas sanitarias por lote y panel de preparación de auditoría.
+- Pendiente: diseñar modelo de datos APPCC y tests de trazabilidad y aislamiento por tenant/local; no bloquea montar quiosco + cocina + TPV.

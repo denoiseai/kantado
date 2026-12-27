@@ -16,7 +16,8 @@ Decisión de Ángel (2026-12-27): todo se hace web, con **Next.js**. Una sola ap
 4. **Pedidos online** (`/pedidos`): web propia sin comisiones, recoger o domicilio, pago online, entra solo en cocina.
 5. **Personal** (`/personal`): empleados, roles y PIN, cuadro de turnos visual por día, semana y local, fichaje de entrada, salida y pausas con PIN o QR conforme al registro horario en España, quién está ahora y en qué estación, cambios de estación durante el turno, alertas de falta, retraso y exceso de horas, vacaciones y ausencias, ventas por empleado, coste laboral en vivo contra ventas y exportación del registro horario. Sin nóminas completas en la primera fase. Detalle abajo, en «Personal: cuadro, fichaje y estaciones».
 6. **Administración** (`/admin`): carta, precios, IVA, inventario, escandallos, caja e informes.
-7. **Fiscal España** (módulo interno): VERI*FACTU, registros, QR y remisión a la AEAT.
+7. **Calidad y APPCC** (`/calidad`): temperaturas, limpieza, trazabilidad, alérgenos, incidencias y acciones correctoras. Detalle abajo, en «APPCC e ISO».
+8. **Fiscal España** (módulo interno): VERI*FACTU, registros, QR y remisión a la AEAT.
 
 **PWA instalable**: la misma web se instala como app en quiosco, tablet de cocina, TPV y móvil del camarero, sin tiendas de aplicaciones.
 
@@ -112,11 +113,39 @@ Decisión de Ángel (2026-12-27): «tambien mola el tema pesonal, entrada y sali
 - Exportación del registro horario por empleado, local y periodo en formatos abiertos para gestoría e inspección, junto con cuadro, ausencias y correcciones auditadas.
 - Salida con datos también en personal: si el restaurante se va, se lleva su registro completo.
 
+## APPCC e ISO
+
+Ángel (2026-12-27) preguntó si hay ISO que regule la hostelería. Sí, pero ojo: en España lo obligatorio para vender comida es el **APPCC** (análisis de peligros y puntos de control críticos) y la higiene alimentaria, no una ISO. La ISO es voluntaria y sirve para demostrar calidad y orden. KANTADO lleva los registros dentro, para que el papel deje de vivir en carpetas que nadie rellena hasta que viene la inspección.
+
+### Registros APPCC en el día a día
+
+- **Temperaturas**: cámaras, congeladores, vitrinas y platos en conservación en caliente o frío, con hora, responsable y valor. Aviso si se sale del rango seguro y registro de qué se hizo. Entrada manual rápida o sonda/sensor conectado después; sin sensor no se inventa el dato.
+- **Limpieza**: plan por zona y turno (cocina, barra, sala, baños, almacén), quién limpió, cuándo, con qué producto si aplica y foto opcional. Lo no hecho se ve en rojo antes del cierre, no al mes siguiente.
+- **Trazabilidad de lotes y proveedores**: cada entrada de género con proveedor, lote, caducidad y albarán o factura en foto. Del plato vendido se puede bajar al lote usado; si hay alerta sanitaria, KANTADO dice qué lotes entraron, qué platos los llevaban y en qué fechas se vendieron.
+- **Alérgenos**: matriz por plato e ingrediente, visible en quiosco, carta QR y pedidos online antes de pagar. Si cambia un proveedor o una receta, aviso de revisar alérgenos antes de publicar.
+- **Incidencias y acciones correctoras**: qué pasó, peligro, producto afectado, decisión (retirar, recalentar, tirar), quién lo decidió y cómo se comprobó que quedó resuelto. Una incidencia sin acción correctora queda abierta y visible al gerente.
+- **Formación y salud del personal**: carné/formación de manipulador de alimentos, fechas de renovación y avisos de caducidad, enlazado con el módulo de personal.
+- Registros con quién, cuándo y valor anterior si se corrigen. Nada se reescribe en silencio: corrección con motivo y auditoría, igual que caja y fichaje. También sin internet, sincronizando después.
+- Exportación para inspección sanitaria, gestoría o auditor: periodo, local y tipo de registro, en formatos abiertos.
+
+### Preparación para ISO y calidad, sin prometer certificación
+
+KANTADO prepara los registros y la trazabilidad que piden estas normas, para que auditar duela menos:
+
+- **ISO 22000**: gestión de inocuidad alimentaria, APPCC incluido. Es la ISO que más encaja en cocina y cadena.
+- **ISO 9001**: gestión de calidad general: procesos, incidencias, acciones correctoras y mejora.
+- **UNE 167012**: norma española de hostelería, requisitos de servicio y gestión en restaurantes.
+- **Q Calidad Turística** (ICTE): distintivo turístico español para restaurantes y servicios.
+
+Sin humo: **KANTADO no certifica nada**. La certificación la concede una entidad externa tras auditar el restaurante real, sus procesos y a su gente. El software deja los registros hechos, ordenados y exportables; si el local no cumple en la cocina, ningún programa lo tapa.
+
+MVP: registros manuales rápidos de temperaturas, limpieza, trazabilidad básica por lote/proveedor, alérgenos, incidencias con acción correctora y exportación. Después: sondas y sensores automáticos, alertas sanitarias enlazadas a lotes y panel de preparación de auditoría ISO/Q.
+
 ## Ideas diferenciadoras
 
 Ángel (2026-12-27): «pues todo lo que se te ocurra». Mapa completo en [`docs/ideas.md`](docs/ideas.md), sin humo y con prioridad MVP/después.
 
-En el **MVP**: gerente por Muse/MCP, onboarding por fotos, carta viva con 86 automático por stock, cocina ordenada por tiempo real de preparación y hora prometida, recogida con código y pantalla, precio llano por local, salida con datos, modo corte de internet visible, caja ciega y arqueo, anti-robo con anulaciones y descuentos auditados, quiosco accesible con idiomas y alérgenos, API abierta de lectura y copias con restauración probada.
+En el **MVP**: gerente por Muse/MCP, onboarding por fotos, carta viva con 86 automático por stock, cocina ordenada por tiempo real de preparación y hora prometida, recogida con código y pantalla, precio llano por local, salida con datos, modo corte de internet visible, caja ciega y arqueo, anti-robo con anulaciones y descuentos auditados, quiosco accesible con idiomas y alérgenos, registros APPCC (temperaturas, limpieza, trazabilidad, incidencias) con preparación ISO sin prometer certificación, API abierta de lectura y copias con restauración probada.
 
 **Después**: aviso al cliente por WhatsApp, reservas con control de no-show, fidelización sin app, escandallo vivo desde foto de factura de proveedor, compra sugerida, cuadro de turnos, fichaje y estaciones con coste laboral en vivo, formación de empleados en la app, drive-thru/ventanilla, cocina central de cadena, marketplace de módulos open source, API completa, hardware barato certificado por nosotros y soporte por Muse con diagnóstico.
 
