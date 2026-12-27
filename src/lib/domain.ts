@@ -4,14 +4,27 @@ export type OrderStatus = "recibido" | "preparando" | "listo" | "entregado";
 export interface User { id: string; tenantId: string; localId: string; name: string; role: Role; email?: string; passwordHash?: string; pinHash?: string; station?: string; hourlyCostCents?: number }
 export type PublicUser = Omit<User, "passwordHash" | "pinHash">;
 export const publicUser = (u: User): PublicUser => { const { passwordHash, pinHash, ...rest } = u; return rest; };
-export interface MenuItem { id: string; tenantId: string; localId: string; station: string; priceCents: number; taxRateBps: number; allergens: string[]; name: { es: string; en: string }; description: { es: string; en: string }; available: boolean }
+export interface MenuItem { id: string; tenantId: string; localId: string; station: string; priceCents: number; taxRateBps: number; allergens: string[]; name: { es: string; en: string }; description: { es: string; en: string }; available: boolean; category?: string; subcategory?: string; image?: string; isMenu?: boolean; components?: string[] }
+export interface OrderModifiers { size?: "mediano" | "grande"; drink?: "refresco" | "agua"; extras?: string[]; remove?: string[] }
+export const MENU_SIZES = { mediano: { label: { es: "Mediano", en: "Medium" }, deltaCents: 0 }, grande: { label: { es: "Grande", en: "Large" }, deltaCents: 150 } } as const;
+export const MENU_EXTRAS: Record<string, { label: { es: string; en: string }; priceCents: number; ingredientId?: string; qtyMilli?: number }> = {
+  queso_extra: { label: { es: "Queso extra", en: "Extra cheese" }, priceCents: 80, ingredientId: "queso", qtyMilli: 20000 },
+  bacon: { label: { es: "Bacon", en: "Bacon" }, priceCents: 120, ingredientId: "bacon", qtyMilli: 30000 },
+  salsa_extra: { label: { es: "Salsa extra", en: "Extra sauce" }, priceCents: 30 },
+};
+export const REMOVABLE: Record<string, { label: { es: string; en: string }; ingredientId?: string }> = {
+  queso: { label: { es: "Sin queso", en: "No cheese" }, ingredientId: "queso" },
+  salsa: { label: { es: "Sin salsa", en: "No sauce" } },
+  nuez: { label: { es: "Sin nueces", en: "No walnuts" }, ingredientId: "nuez" },
+  tomate: { label: { es: "Sin tomate", en: "No tomato" }, ingredientId: "tomate" },
+};
 export interface Ingredient { id: string; tenantId: string; localId: string; name: string; unit: "g" | "ml" | "ud"; stockMilli: number; minMilli: number }
 export interface RecipeLine { ingredientId: string; qtyMilli: number }
 export interface Recipe { id: string; tenantId: string; localId: string; itemId: string; lines: RecipeLine[] }
-export interface OrderLine { itemId: string; nameEs: string; station: string; qty: number; unitPriceCents: number; lineTotalCents: number; allergens: string[] }
+export interface OrderLine { itemId: string; nameEs: string; station: string; qty: number; unitPriceCents: number; lineTotalCents: number; allergens: string[]; status?: OrderStatus; modifiers?: OrderModifiers; modifierLabels?: string[] }
 export interface Discount { percentBps: number; amountCents: number; reason: string; requestedBy: string; approvedBy?: string }
-export interface Order { id: string; tenantId: string; localId: string; clientOrderId: string; pickupCode: string; ticketNumber: string; channel: Channel; status: OrderStatus; lines: OrderLine[]; subtotalCents: number; discount?: Discount; totalCents: number; taxCents: number; payment: { method: "tarjeta_simulada" | "efectivo"; status: "pagado_simulado" | "pagado_efectivo"; amountCents: number }; createdBy: string; createdAt: string; promisedAt: string }
-export interface CreateOrderInput { clientOrderId: string; channel: Channel; paymentMethod: "tarjeta_simulada" | "efectivo"; lines: { itemId: string; qty: number }[]; discountPercentBps?: number; discountReason?: string; approverPinHash?: string }
+export interface Order { id: string; tenantId: string; localId: string; clientOrderId: string; pickupCode: string; ticketNumber: string; channel: Channel; status: OrderStatus; lines: OrderLine[]; subtotalCents: number; discount?: Discount; totalCents: number; taxCents: number; payment: { method: "tarjeta_simulada" | "efectivo"; status: "pagado_simulado" | "pagado_efectivo"; amountCents: number }; createdBy: string; createdAt: string; promisedAt: string; cashSessionId?: string }
+export interface CreateOrderInput { clientOrderId: string; channel: Channel; paymentMethod: "tarjeta_simulada" | "efectivo"; lines: { itemId: string; qty: number; modifiers?: OrderModifiers }[]; discountPercentBps?: number; discountReason?: string; approverPinHash?: string }
 export interface Shift { id: string; tenantId: string; localId: string; userId: string; date: string; start: string; end: string; station: string }
 export interface ClockEvent { id: string; tenantId: string; localId: string; userId: string; action: "entrada" | "salida" | "pausa" | "fin_pausa"; station: string; at: string }
 export interface CashSession { id: string; tenantId: string; localId: string; openedBy: string; openedAt: string; floatCents: number; closedBy?: string; closedAt?: string; countedCents?: number; expectedCents?: number; differenceCents?: number }
@@ -36,16 +49,19 @@ export const seedUsers: User[] = [
   { id: "gerente-otro", tenantId: "tenant-otro", localId: "local-otro", name: "Gerente otro restaurante", role: "gerente", email: "gerente@otro.local", passwordHash: PASS },
 ];
 export const seedMenu: MenuItem[] = [
-  { id: "burger", tenantId: "tenant-demo", localId: "local-centro", station: "plancha", priceCents: 895, taxRateBps: 1000, allergens: ["gluten", "huevo"], name: { es: "Hamburguesa KANTADO", en: "KANTADO burger" }, description: { es: "Ternera, queso y salsa de la casa", en: "Beef, cheese and house sauce" }, available: true },
-  { id: "patatas", tenantId: "tenant-demo", localId: "local-centro", station: "fritura", priceCents: 345, taxRateBps: 1000, allergens: [], name: { es: "Patatas fritas", en: "Fries" }, description: { es: "Con sal marina", en: "With sea salt" }, available: true },
-  { id: "ensalada", tenantId: "tenant-demo", localId: "local-centro", station: "frio", priceCents: 695, taxRateBps: 1000, allergens: ["frutos de cáscara"], name: { es: "Ensalada de la casa", en: "House salad" }, description: { es: "Verde, tomate y nueces", en: "Greens, tomato and walnuts" }, available: true },
-  { id: "refresco", tenantId: "tenant-demo", localId: "local-centro", station: "barra", priceCents: 250, taxRateBps: 1000, allergens: [], name: { es: "Refresco", en: "Soft drink" }, description: { es: "33 cl, bien frío", en: "33 cl, chilled" }, available: true },
-  { id: "secreto", tenantId: "tenant-otro", localId: "local-otro", station: "plancha", priceCents: 100, taxRateBps: 1000, allergens: [], name: { es: "Plato de otro restaurante", en: "Other restaurant dish" }, description: { es: "No debe verse en demo", en: "Must not appear in demo" }, available: true },
+  { id: "menu-clasico", tenantId: "tenant-demo", localId: "local-centro", station: "plancha", priceCents: 1195, taxRateBps: 1000, allergens: ["gluten", "huevo"], name: { es: "Menú hamburguesa", en: "Burger menu" }, description: { es: "Hamburguesa + patatas + bebida. Precio cerrado.", en: "Burger + fries + drink. Fixed price." }, available: true, category: "Menús", subcategory: "Clásicos", image: "/images/menu-clasico.svg", isMenu: true, components: ["Hamburguesa KANTADO", "Patatas fritas", "Bebida a elegir"] },
+  { id: "menu-ensalada", tenantId: "tenant-demo", localId: "local-centro", station: "frio", priceCents: 1095, taxRateBps: 1000, allergens: ["frutos de cáscara"], name: { es: "Menú ensalada", en: "Salad menu" }, description: { es: "Ensalada + patatas + bebida. Precio cerrado.", en: "Salad + fries + drink. Fixed price." }, available: true, category: "Menús", subcategory: "Ligeros", image: "/images/menu-ensalada.svg", isMenu: true, components: ["Ensalada de la casa", "Patatas fritas", "Bebida a elegir"] },
+  { id: "burger", tenantId: "tenant-demo", localId: "local-centro", station: "plancha", priceCents: 895, taxRateBps: 1000, allergens: ["gluten", "huevo"], name: { es: "Hamburguesa KANTADO", en: "KANTADO burger" }, description: { es: "Ternera, queso y salsa de la casa", en: "Beef, cheese and house sauce" }, available: true, category: "Hamburguesas", subcategory: "Clásicos", image: "/images/burger.svg" },
+  { id: "patatas", tenantId: "tenant-demo", localId: "local-centro", station: "fritura", priceCents: 345, taxRateBps: 1000, allergens: [], name: { es: "Patatas fritas", en: "Fries" }, description: { es: "Con sal marina", en: "With sea salt" }, available: true, category: "Acompañamientos", subcategory: "Fritura", image: "/images/patatas.svg" },
+  { id: "ensalada", tenantId: "tenant-demo", localId: "local-centro", station: "frio", priceCents: 695, taxRateBps: 1000, allergens: ["frutos de cáscara"], name: { es: "Ensalada de la casa", en: "House salad" }, description: { es: "Verde, tomate y nueces", en: "Greens, tomato and walnuts" }, available: true, category: "Ensaladas", subcategory: "Frío", image: "/images/ensalada.svg" },
+  { id: "refresco", tenantId: "tenant-demo", localId: "local-centro", station: "barra", priceCents: 250, taxRateBps: 1000, allergens: [], name: { es: "Refresco", en: "Soft drink" }, description: { es: "33 cl, bien frío", en: "33 cl, chilled" }, available: true, category: "Bebidas", subcategory: "Refrescos", image: "/images/refresco.svg" },
+  { id: "agua", tenantId: "tenant-demo", localId: "local-centro", station: "barra", priceCents: 150, taxRateBps: 1000, allergens: [], name: { es: "Agua", en: "Water" }, description: { es: "50 cl", en: "50 cl" }, available: true, category: "Bebidas", subcategory: "Agua", image: "/images/agua.svg" },
+  { id: "secreto", tenantId: "tenant-otro", localId: "local-otro", station: "plancha", priceCents: 100, taxRateBps: 1000, allergens: [], name: { es: "Plato de otro restaurante", en: "Other restaurant dish" }, description: { es: "No debe verse en demo", en: "Must not appear in demo" }, available: true, category: "Menús", subcategory: "Clásicos", image: "/images/burger.svg" },
 ];
 const ing = (id: string, name: string, unit: Ingredient["unit"], stock: number, min: number): Ingredient => ({ id, tenantId: "tenant-demo", localId: "local-centro", name, unit, stockMilli: stock * 1000, minMilli: min * 1000 });
-export const seedIngredients: Ingredient[] = [ing("pan", "Pan de hamburguesa", "ud", 40, 10), ing("ternera", "Ternera", "g", 6000, 1200), ing("queso", "Queso", "g", 1000, 200), ing("patata", "Patata", "g", 9000, 1500), ing("lechuga", "Lechuga", "g", 1600, 400), ing("tomate", "Tomate", "g", 1000, 250), ing("nuez", "Nuez", "g", 100, 50), ing("lata", "Refresco lata", "ud", 48, 12)];
+export const seedIngredients: Ingredient[] = [ing("pan", "Pan de hamburguesa", "ud", 40, 10), ing("ternera", "Ternera", "g", 6000, 1200), ing("queso", "Queso", "g", 1000, 200), ing("patata", "Patata", "g", 9000, 1500), ing("lechuga", "Lechuga", "g", 1600, 400), ing("tomate", "Tomate", "g", 1000, 250), ing("nuez", "Nuez", "g", 100, 50), ing("lata", "Refresco lata", "ud", 48, 12), ing("agua", "Agua botella", "ud", 48, 12), ing("bacon", "Bacon", "g", 900, 200)];
 const rec = (itemId: string, lines: [string, number][]): Recipe => ({ id: `receta-${itemId}`, tenantId: "tenant-demo", localId: "local-centro", itemId, lines: lines.map(([ingredientId, qty]) => ({ ingredientId, qtyMilli: qty * 1000 })) });
-export const seedRecipes: Recipe[] = [rec("burger", [["pan", 1], ["ternera", 120], ["queso", 20]]), rec("patatas", [["patata", 150]]), rec("ensalada", [["lechuga", 80], ["tomate", 50], ["nuez", 10]]), rec("refresco", [["lata", 1]])];
+export const seedRecipes: Recipe[] = [rec("menu-clasico", [["pan", 1], ["ternera", 120], ["queso", 20], ["patata", 150], ["lata", 1]]), rec("menu-ensalada", [["lechuga", 80], ["tomate", 50], ["nuez", 10], ["patata", 150], ["lata", 1]]), rec("burger", [["pan", 1], ["ternera", 120], ["queso", 20]]), rec("patatas", [["patata", 150]]), rec("ensalada", [["lechuga", 80], ["tomate", 50], ["nuez", 10]]), rec("refresco", [["lata", 1]]), rec("agua", [["agua", 1]])];
 export function seedShifts(now = new Date()): Shift[] {
   const date = now.toISOString().slice(0, 10);
   const mk = (userId: string, start: string, end: string, station: string): Shift => ({ id: `turno-${userId}-${date}`, tenantId: "tenant-demo", localId: "local-centro", userId, date, start, end, station });
@@ -83,15 +99,53 @@ export function createOrderInState(state: State, user: User, input: CreateOrderI
   const existing = state.orders.find((o) => o.tenantId === user.tenantId && o.clientOrderId === input.clientOrderId);
   if (existing) return existing;
   if (!input.clientOrderId || !input.lines.length) throw new Error("Pedido vacío");
+  if (input.channel === "kiosko" && user.role !== "quiosco") throw new Error("El canal quiosco es solo para el dispositivo quiosco");
+  if (input.channel === "kiosko" && input.paymentMethod !== "tarjeta_simulada") throw new Error("En el quiosco no se acepta efectivo: paga con tarjeta o pide en caja");
+  if (input.channel === "tpv" && ["quiosco", "cocina"].includes(user.role)) throw new Error("El TPV es solo para personal autorizado");
+  if (input.channel !== "kiosko" && input.channel !== "tpv") throw new Error("Canal no válido");
+  if (input.paymentMethod !== "tarjeta_simulada" && input.paymentMethod !== "efectivo") throw new Error("Pago no válido");
+  const openCash = state.cash.find((c) => sameLocal(user, c) && !c.closedAt);
+  if (input.paymentMethod === "efectivo" && !openCash) throw new Error("Abre la caja antes de vender en efectivo");
   const menu = menuWithStock(state, user);
-  const lines = input.lines.map(({ itemId, qty }) => {
+  const lines = input.lines.map(({ itemId, qty, modifiers }) => {
     if (!Number.isInteger(qty) || qty < 1 || qty > 50) throw new Error("Cantidad no válida");
     const item = menu.find((m) => m.id === itemId && m.available);
     if (!item) throw new Error(`Plato no disponible o sin stock (86): ${itemId}`);
-    return { itemId, nameEs: item.name.es, station: item.station, qty, unitPriceCents: item.priceCents, lineTotalCents: item.priceCents * qty, allergens: item.allergens };
+    const mods: OrderModifiers = modifiers ?? {};
+    const labels: string[] = [];
+    let unitPriceCents = item.priceCents;
+    if (mods.size) {
+      if (!item.isMenu) throw new Error("El tamaño solo va en menús");
+      if (!(mods.size in MENU_SIZES)) throw new Error("Tamaño no válido");
+      unitPriceCents += MENU_SIZES[mods.size].deltaCents; labels.push(`Tamaño ${MENU_SIZES[mods.size].label.es}`);
+    } else if (item.isMenu) { mods.size = "mediano"; labels.push("Tamaño Mediano"); }
+    if (mods.drink) {
+      if (!item.isMenu) throw new Error("La bebida a elegir solo va en menús");
+      if (!["refresco", "agua"].includes(mods.drink)) throw new Error("Bebida no válida");
+      labels.push(mods.drink === "agua" ? "Bebida: agua" : "Bebida: refresco");
+    } else if (item.isMenu) { mods.drink = "refresco"; labels.push("Bebida: refresco"); }
+    for (const extra of mods.extras ?? []) {
+      const def = MENU_EXTRAS[extra]; if (!def) throw new Error(`Extra no válido: ${extra}`);
+      unitPriceCents += def.priceCents; labels.push(`+ ${def.label.es}`);
+    }
+    for (const rem of mods.remove ?? []) {
+      const def = REMOVABLE[rem]; if (!def) throw new Error(`No se puede quitar: ${rem}`);
+      labels.push(def.label.es);
+    }
+    return { itemId, nameEs: item.name.es, station: item.station, qty, unitPriceCents, lineTotalCents: unitPriceCents * qty, allergens: item.allergens, status: "recibido" as OrderStatus, modifiers: mods, modifierLabels: labels };
   });
   const need = new Map<string, number>();
-  for (const line of lines) for (const rl of state.recipes.find((r) => sameLocal(user, r) && r.itemId === line.itemId)?.lines ?? []) need.set(rl.ingredientId, (need.get(rl.ingredientId) ?? 0) + rl.qtyMilli * line.qty);
+  const addNeed = (id: string, qtyMilli: number) => need.set(id, (need.get(id) ?? 0) + qtyMilli);
+  for (const line of lines) {
+    const removed = new Set((line.modifiers?.remove ?? []).map((r) => REMOVABLE[r]?.ingredientId).filter(Boolean));
+    for (const rl of state.recipes.find((r) => sameLocal(user, r) && r.itemId === line.itemId)?.lines ?? []) {
+      if (line.modifiers?.drink === "agua" && rl.ingredientId === "lata") { addNeed("agua", rl.qtyMilli * line.qty); continue; }
+      if (removed.has(rl.ingredientId)) continue;
+      addNeed(rl.ingredientId, rl.qtyMilli * line.qty);
+    }
+    if (line.modifiers?.size === "grande") addNeed("patata", 100_000 * line.qty);
+    for (const extra of line.modifiers?.extras ?? []) { const def = MENU_EXTRAS[extra]; if (def.ingredientId && def.qtyMilli) addNeed(def.ingredientId, def.qtyMilli * line.qty); }
+  }
   for (const [id, qty] of need) { const ingr = state.ingredients.find((i) => sameLocal(user, i) && i.id === id); if (!ingr || ingr.stockMilli < qty) throw new Error(`Sin stock suficiente: ${ingr?.name ?? id}`); }
   const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
   let discount: Discount | undefined; const percentBps = input.discountPercentBps ?? 0;
@@ -111,14 +165,14 @@ export function createOrderInState(state: State, user: User, input: CreateOrderI
   for (const [id, qty] of need) state.ingredients.find((i) => sameLocal(user, i) && i.id === id)!.stockMilli -= qty;
   const day = now.toISOString().slice(0, 10).replaceAll("-", "");
   const seq = state.orders.filter((o) => sameLocal(user, o) && o.createdAt.startsWith(now.toISOString().slice(0, 10))).length + 1;
-  const order: Order = { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, clientOrderId: input.clientOrderId, pickupCode: pickupCode(input.clientOrderId), ticketNumber: `${day}-${String(seq).padStart(4, "0")}`, channel: input.channel, status: "recibido", lines, subtotalCents, discount, totalCents, taxCents, payment: { method: input.paymentMethod, status: input.paymentMethod === "efectivo" ? "pagado_efectivo" : "pagado_simulado", amountCents: totalCents }, createdBy: user.id, createdAt: now.toISOString(), promisedAt: new Date(now.getTime() + 12 * 60000).toISOString() };
+  const order: Order = { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, clientOrderId: input.clientOrderId, pickupCode: pickupCode(input.clientOrderId), ticketNumber: `${day}-${String(seq).padStart(4, "0")}`, channel: input.channel, status: "recibido", lines, subtotalCents, discount, totalCents, taxCents, payment: { method: input.paymentMethod, status: input.paymentMethod === "efectivo" ? "pagado_efectivo" : "pagado_simulado", amountCents: totalCents }, createdBy: user.id, createdAt: now.toISOString(), promisedAt: new Date(now.getTime() + 12 * 60000).toISOString(), cashSessionId: input.paymentMethod === "efectivo" ? openCash?.id : undefined };
   state.orders.push(order);
   if (discount) audit(state, user, "descuento", `Ticket ${order.ticketNumber}: -${discount.amountCents} céntimos (${percentBps / 100}%) · ${discount.reason}${discount.approvedBy ? ` · aprobado por ${discount.approvedBy}` : ""}`, now);
   return order;
 }
 export function ticketText(order: Order) {
-  const rows = order.lines.map((l) => `${l.qty} x ${l.nameEs}  ${formatMoney(l.lineTotalCents)}`);
-  return ["KANTADO — restaurante demo", `Ticket ${order.ticketNumber} · Recogida ${order.pickupCode}`, new Date(order.createdAt).toLocaleString("es-ES"), "------------------------------", ...rows, "------------------------------", `Subtotal ${formatMoney(order.subtotalCents)}`, ...(order.discount ? [`Descuento ${order.discount.percentBps / 100}% (${order.discount.reason}) -${formatMoney(order.discount.amountCents)}`] : []), `TOTAL ${formatMoney(order.totalCents)}`, `IVA incluido ${formatMoney(order.taxCents)}`, `Pago: ${order.payment.method.replaceAll("_", " ")}`, "", "Ticket demo sin validez fiscal. Sin VERI*FACTU."].join("\n");
+  const rows = order.lines.flatMap((l) => [`${l.qty} x ${l.nameEs}  ${formatMoney(l.lineTotalCents)}`, ...(l.modifierLabels ?? []).map((m) => `   · ${m}`)]);
+  return ["KANTADO — restaurante demo", `Ticket ${order.ticketNumber} · Recogida ${order.pickupCode}`, new Date(order.createdAt).toLocaleString("es-ES", { timeZone: "Europe/Madrid" }), "------------------------------", ...rows, "------------------------------", `Subtotal ${formatMoney(order.subtotalCents)}`, ...(order.discount ? [`Descuento ${order.discount.percentBps / 100}% (${order.discount.reason}) -${formatMoney(order.discount.amountCents)}`] : []), `TOTAL ${formatMoney(order.totalCents)}`, `IVA incluido ${formatMoney(order.taxCents)}`, `Pago: ${order.payment.method.replaceAll("_", " ")}`, "", "Ticket demo sin validez fiscal. Sin VERI*FACTU."].join("\n");
 }
 export function adjustStockInState(state: State, user: User, input: { ingredientId: string; deltaMilli: number; type: "entrada" | "merma" | "ajuste"; reason: string }) {
   requireCan(user, "stock:write");
@@ -135,7 +189,8 @@ export function adjustStockInState(state: State, user: User, input: { ingredient
 }
 export function staffView(state: State, user: User) {
   requireCan(user, "staff:read");
-  const employees = state.users.filter((u) => sameLocal(user, u) && u.role !== "quiosco").map(publicUser);
+  const canSeePrivate = ["dueno", "gerente", "encargado"].includes(user.role);
+  const employees = state.users.filter((u) => sameLocal(user, u) && u.role !== "quiosco").map((u) => { const pub = publicUser(u); if (!canSeePrivate) { delete pub.email; delete pub.hourlyCostCents; } return pub; });
   const shifts = state.shifts.filter((s) => sameLocal(user, s));
   const clocks = state.clocks.filter((c) => sameLocal(user, c)).slice(-100);
   const now = employees.map((e) => { const last = [...clocks].reverse().find((c) => c.userId === e.id); return { userId: e.id, name: e.name, role: e.role, present: !!last && last.action !== "salida", paused: last?.action === "pausa", station: last && last.action !== "salida" ? last.station : null, since: last?.at ?? null }; });
@@ -170,17 +225,36 @@ export function closeCashInState(state: State, user: User, countedCents: number,
   if (!Number.isInteger(countedCents) || countedCents < 0) throw new Error("Conteo no válido");
   const session = state.cash.find((c) => sameLocal(user, c) && !c.closedAt);
   if (!session) throw new Error("No hay caja abierta");
-  const cashSales = state.orders.filter((o) => sameLocal(user, o) && o.payment.method === "efectivo" && o.createdAt >= session.openedAt).reduce((s, o) => s + o.totalCents, 0);
+  const cashSales = state.orders.filter((o) => sameLocal(user, o) && o.payment.method === "efectivo" && (o.cashSessionId ? o.cashSessionId === session.id : o.createdAt >= session.openedAt)).reduce((s, o) => s + o.totalCents, 0);
   session.expectedCents = session.floatCents + cashSales; session.countedCents = countedCents; session.differenceCents = countedCents - session.expectedCents;
   session.closedBy = user.id; session.closedAt = now.toISOString();
   audit(state, user, "caja_cierre", `Contado ${countedCents}, esperado ${session.expectedCents}, diferencia ${session.differenceCents} céntimos`, now);
   return session;
 }
 export function nextStatus(status: OrderStatus): OrderStatus { return status === "recibido" ? "preparando" : status === "preparando" ? "listo" : "entregado"; }
+export function advanceOrderInState(state: State, user: User, orderId: string, station?: string): Order {
+  requireCan(user, "order:advance");
+  const order = state.orders.find((o) => o.id === orderId && sameLocal(user, o));
+  if (!order) throw new Error("Pedido no encontrado en este local");
+  for (const line of order.lines) line.status ??= order.status;
+  const target = station?.trim() || user.station || "";
+  if (target === "pase") {
+    if (!order.lines.every((l) => l.status === "listo" || l.status === "entregado")) throw new Error("Aún faltan estaciones por terminar");
+    for (const line of order.lines) line.status = "entregado";
+  } else {
+    const lines = order.lines.filter((l) => l.station === target);
+    if (!lines.length) throw new Error(`Este pedido no tiene nada en la estación ${target || "sin estación"}`);
+    if (lines.some((l) => l.status === "recibido")) { for (const l of lines) if (l.status === "recibido") l.status = "preparando"; }
+    else if (lines.some((l) => l.status === "preparando")) { for (const l of lines) if (l.status === "preparando") l.status = "listo"; }
+    else throw new Error(`La estación ${target} ya terminó este pedido`);
+  }
+  order.status = order.lines.every((l) => l.status === "entregado") ? "entregado" : order.lines.every((l) => l.status === "listo" || l.status === "entregado") ? "listo" : order.lines.some((l) => l.status === "preparando" || l.status === "listo") ? "preparando" : "recibido";
+  return order;
+}
 export interface Store {
   userById(id: string): Promise<User | null>; userByEmail(email: string): Promise<User | null>;
   menu(user: User): Promise<MenuItem[]>; createOrder(user: User, input: CreateOrderInput): Promise<Order>;
-  orders(user: User): Promise<Order[]>; advance(user: User, orderId: string): Promise<Order>;
+  orders(user: User): Promise<Order[]>; advance(user: User, orderId: string, station?: string): Promise<Order>;
   inventory(user: User): Promise<{ ingredients: Ingredient[]; recipes: Recipe[]; menu: MenuItem[] }>;
   adjustStock(user: User, input: Parameters<typeof adjustStockInState>[2]): Promise<Ingredient>;
   staff(user: User): Promise<ReturnType<typeof staffView>>; clock(user: User, input: { action: ClockEvent["action"]; station?: string }): Promise<ClockEvent>;
@@ -191,10 +265,10 @@ export class MemoryStore implements Store {
   state: State = seedState();
   async userById(id: string) { return this.state.users.find((u) => u.id === id) ?? null; }
   async userByEmail(email: string) { return this.state.users.find((u) => u.email?.toLowerCase() === email.toLowerCase()) ?? null; }
-  async menu(user: User) { return menuWithStock(this.state, user).filter((m) => m.available); }
+  async menu(user: User) { return menuWithStock(this.state, user); }
   async createOrder(user: User, input: CreateOrderInput) { return createOrderInState(this.state, user, input); }
   async orders(user: User) { requireCan(user, "order:read"); return this.state.orders.filter((o) => sameLocal(user, o)).slice().reverse(); }
-  async advance(user: User, orderId: string) { requireCan(user, "order:advance"); const order = this.state.orders.find((o) => o.id === orderId && sameLocal(user, o)); if (!order) throw new Error("Pedido no encontrado en este local"); order.status = nextStatus(order.status); return order; }
+  async advance(user: User, orderId: string, station?: string) { return advanceOrderInState(this.state, user, orderId, station); }
   async inventory(user: User) { requireCan(user, "stock:read"); return { ingredients: this.state.ingredients.filter((i) => sameLocal(user, i)), recipes: this.state.recipes.filter((r) => sameLocal(user, r)), menu: menuWithStock(this.state, user) }; }
   async adjustStock(user: User, input: Parameters<typeof adjustStockInState>[2]) { return adjustStockInState(this.state, user, input); }
   async staff(user: User) { return staffView(this.state, user); }

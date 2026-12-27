@@ -199,3 +199,29 @@
 - Vercel conectado por Ángel el 2026-12-27. Despliegue hecho en plan Hobby, sin variables de entorno, sin tarjeta ni pago: https://kantado.vercel.app
 - Verificado público: portada con aviso demo y restaurante ficticio, `/login` con accesos demo, `/kiosko` y `/cocina` cargan. Pedido en vivo no probado desde el navegador de lectura; sí probado en local en tandas anteriores.
 - Nota: Vercel no tiene Login Connection de GitHub, así que esta versión se subió por ficheros desde el repo local. Enlazar GitHub en Vercel queda pendiente para despliegues automáticos desde `denoiseai/kantado`.
+
+## 2026-12-27 — QA del deploy público
+
+- Ángel: «Haz un qa del deploy y no veas que básico todo». Informe en `docs/qa-deploy-2026-12-27.md`, sin desplegar cambios.
+- Crítico: estado en memoria en Vercel sin Mongo puede contradecirse entre dispositivos; secreto de sesión por defecto; caja ignora efectivo vendido antes de abrir; servidor acepta efectivo desde quiosco por API; personal expone costes salariales a caja.
+- Alto: doble toque puede duplicar pedido, cocina avanza pedido entero desde cualquier estación, sin carga/salida/logout, TPV y quiosco demasiado básicos, 86 invisible, ticket en UTC y admin que silencia falta de permisos.
+- Funcionó: rutas públicas, login/PIN/quiosco, pedido, descuento auditado, cocina, stock/merma/86, fichaje, tests 8/8 y typecheck. Clics públicos entre dispositivos pendientes de navegador vivo.
+
+## 2026-12-27 — Arreglos críticos del QA
+
+- Ángel acepta el QA. Arreglado primero lo crítico: secreto de sesión sin valor conocido por defecto (en producción falta `SESSION_SECRET` y falla; en desarrollo secreto efímero), cookie `Secure` en producción y al cerrar sesión.
+- Caja: regla clara, no se vende en efectivo sin caja abierta; cada venta en efectivo queda atada a su sesión de caja y el arqueo suma solo esa sesión, así una venta previa no desaparece ni se cuenta dos veces.
+- Canal/pago por rol en servidor: quiosco solo canal quiosco y tarjeta simulada, efectivo por API rechazado; TPV solo personal autorizado.
+- Personal: caja/cocina/camarero ya no reciben correos ni costes salariales; solo dueño/gerente/encargado los ven.
+- Doble toque: botón de pagar deshabilitado mientras cobra y mismo `clientOrderId` idempotente hasta que el carrito cambia o el pedido confirma.
+- Cocina por estación: estado por línea/estación, plancha no marca fritura, pase solo entrega cuando todas las estaciones terminan.
+- Ticket con hora Europe/Madrid. Plato sin stock sale «Agotado» visible y no se puede añadir, en vez de desaparecer.
+- Probado: 9 tests en verde, typecheck y build en verde, humo HTTP local en producción con login quiosco y cookie Secure, efectivo quiosco rechazado, pedido, cocina plancha/fritura/pase, personal sin fuga y ticket en hora de Madrid.
+- Mongo persistente gratuito: sin conector MongoDB Atlas y sin integración en Vercel; no se puede crear la cuenta Atlas M0 por Ángel sin su alta. Bloqueo exacto: Ángel crea Atlas M0 gratuito sin tarjeta, crea usuario de base y pone `MONGODB_URI` como variable secreta en Vercel (nunca en chat ni repo); después redesplegar. Mientras tanto la demo sigue en memoria por instancia y puede contradecirse entre dispositivos.
+
+## 2026-12-27 — TPV/quiosco 3 líneas, menús e imágenes
+
+- Ángel: TPV con 3 líneas de arriba abajo categoría, subcategorías y producto; menús como cadena grande en función sin copiar marca/fotos; «Con imágenes todo».
+- TPV y quiosco comparten pantalla: fila de categorías con imagen, fila de subcategorías con imagen y productos con imagen. Imágenes SVG propias generadas en `public/images/`, sin fotos ni marca de Burger King.
+- Menús precio cerrado: menú hamburguesa y menú ensalada con plato + patatas + bebida, tamaño mediano/grande, bebida refresco/agua, extras queso/bacon/salsa y quitar queso/salsa/nueces/tomate. Precio y stock se calculan en servidor; quitar ingrediente no descuenta ese ingrediente, extra y tamaño grande descuentan stock.
+- Cocina y ticket enseñan tamaño, bebida, extras y sin ingredientes.

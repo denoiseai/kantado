@@ -1,5 +1,5 @@
 import { MongoClient, type ClientSession, type Db } from "mongodb";
-import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, nextStatus, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedUsers, staffView, type CreateOrderInput, type State, type Store, type User } from "./domain";
+import { adjustStockInState, cashView, clockInState, closeCashInState, createOrderInState, menuWithStock, advanceOrderInState, openCashInState, requireCan, seedIngredients, seedMenu, seedRecipes, seedShifts, seedUsers, staffView, type CreateOrderInput, type State, type Store, type User } from "./domain";
 
 let clientPromise: Promise<MongoClient> | undefined;
 const COLLECTIONS = ["users", "menuItems", "ingredients", "recipes", "orders", "shifts", "clocks", "cash", "audits"] as const;
@@ -49,10 +49,10 @@ export class MongoStore implements Store {
   }
   async userById(id: string) { return this.read((s) => s.users.find((u) => u.id === id) ?? null); }
   async userByEmail(email: string) { return this.read((s) => s.users.find((u) => u.email?.toLowerCase() === email.toLowerCase()) ?? null); }
-  async menu(user: User) { return this.read((s) => menuWithStock(s, user).filter((m) => m.available)); }
+  async menu(user: User) { return this.read((s) => menuWithStock(s, user)); }
   async createOrder(user: User, input: CreateOrderInput) { return this.run((s) => createOrderInState(s, user, input)); }
   async orders(user: User) { return this.read((s) => { requireCan(user, "order:read"); return s.orders.filter((o) => o.tenantId === user.tenantId && o.localId === user.localId).slice().reverse(); }); }
-  async advance(user: User, orderId: string) { return this.run((s) => { requireCan(user, "order:advance"); const o = s.orders.find((x) => x.id === orderId && x.tenantId === user.tenantId && x.localId === user.localId); if (!o) throw new Error("Pedido no encontrado en este local"); o.status = nextStatus(o.status); return o; }); }
+  async advance(user: User, orderId: string, station?: string) { return this.run((s) => advanceOrderInState(s, user, orderId, station)); }
   async inventory(user: User) { return this.read((s) => { requireCan(user, "stock:read"); return { ingredients: s.ingredients.filter((i) => i.tenantId === user.tenantId && i.localId === user.localId), recipes: s.recipes.filter((r) => r.tenantId === user.tenantId && r.localId === user.localId), menu: menuWithStock(s, user) }; }); }
   async adjustStock(user: User, input: Parameters<typeof adjustStockInState>[2]) { return this.run((s) => adjustStockInState(s, user, input)); }
   async staff(user: User) { return this.read((s) => staffView(s, user)); }
