@@ -31,6 +31,8 @@ Seguridad: ningún tenant ve datos de otro. El aislamiento entre tenants se prue
 
 **Todo Mongo**: decisión de Ángel (2026-12-27), MongoDB es la única base principal. Cada documento lleva `tenantId`/`localId`, índices compuestos por tenant, validación de esquema, transacciones Mongo para dinero y stock, y dinero en céntimos enteros. Detalle en `docs/arquitectura.md`.
 
+**La base no se programa**: nada de lógica de negocio escondida en MongoDB. La lógica va en código visible con tests; Mongo solo guarda datos, con índices y validación básica de forma.
+
 **Varios restaurantes**: una cuenta o cadena puede tener varios restaurantes/locales. Carta y precios por local o compartidos entre locales, personal por local, e informes por local y consolidados de toda la cadena.
 
 ## IA útil, local con OpenCode

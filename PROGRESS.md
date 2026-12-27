@@ -118,3 +118,7 @@
 - Ángel decide: «Yo pondría todo mongo». Cambiada la arquitectura: **MongoDB es la única base principal**, sustituye a la propuesta anterior de PostgreSQL. Actualizados `docs/arquitectura.md`, README y AGENTS.
 - Salvaguardas anotadas como obligatorias: `tenantId`/`localId` en cada documento, índices compuestos por tenant (únicos incluidos), capa única de acceso que impone el tenant desde la sesión, validadores `$jsonSchema` y validación en servidor, transacciones Mongo con replica set (también en local/MVP) para dinero, stock, caja y fiscal, dinero en céntimos enteros, UUID idempotente único por tenant, cola de trabajos en MongoDB, copias `mongodump`/oplog fuera del servidor con restauración probada, offline/sincronización por puesto sin duplicar y tests de aislamiento entre tenants.
 - La copia del puesto en IndexedDB queda como caché/cola offline, no como segunda base principal.
+
+## 2026-12-27 — La base de datos no se programa
+
+- Ángel: «No me gusta que la db de programe» y «Ese es el camino». Regla anotada en `docs/arquitectura.md`, README y AGENTS (regla 24): nada de lógica de negocio escondida en MongoDB; lógica en código visible con tests, Mongo solo guarda datos con índices y validación básica de forma. Prohibidas funciones guardadas, `$where`, triggers/change streams que decidan negocio y reglas en vistas/pipelines guardados.
