@@ -16,3 +16,4 @@ Reglas para quien trabaje en este repositorio, persona o IA.
 10. CI dentro de lo gratuito. Sin presupuesto para minutos de pago.
 11. No prometer producción sin restaurante real probándolo, pago real certificado y fiscal validado.
 14. Ahora mismo todo se desarrolla y prueba en un solo ordenador, sin hardware aún. La arquitectura se prepara para nube/local y puentes Raspberry, sin bloquear el MVP por el hardware.
+15. Servidor multitenant: cada restaurante/local es un tenant aislado, datos separados por tenant, un restaurante puede tener varios locales y roles por tenant. En local de un solo restaurante funciona igual con un tenant. Ningún tenant ve datos de otro; tests de aislamiento obligatorios.

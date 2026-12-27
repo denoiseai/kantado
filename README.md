@@ -22,6 +22,12 @@ Decisión de Ángel (2026-12-27): todo se hace web, con **Next.js**. Una sola ap
 
 **Nube principal, copia local en cada puesto**: la nube es el sistema principal. Cada puesto (quiosco, TPV, cocina, comandero) guarda copia local para vender e imprimir sin internet. Quiosco, TPV y cocina no paran porque se caiga la red. Al volver la conexión, sincroniza solo, sin perder ni duplicar pedidos.
 
+## Servidor multitenant
+
+El servidor es **multitenant**: cada restaurante/local es un tenant aislado, con sus datos separados. Un restaurante puede tener varios locales bajo su tenant. Los roles y PIN son por tenant. En instalación local de un solo restaurante funciona igual, con un único tenant.
+
+Seguridad: ningún tenant ve datos de otro. El aislamiento entre tenants se prueba con tests, no se da por hecho.
+
 ## Modelo: open source con nube de pago
 
 KANTADO es open source bajo AGPL-3.0. La monetización está en el servicio: nube alojada, soporte, instalación y actualizaciones. Quien quiera ponérselo en local, se lo monta él; quien quiera cero líos, paga la nube.

@@ -39,3 +39,4 @@
 - Datáfono certificado por USB al TPV/Raspberry: KANTADO manda el importe y el terminal cobra la tarjeta.
 - Actualizados README y AGENTS con estas decisiones.
 - Ángel añade: ahora mismo todo se prueba en el mismo ordenador, aún queda para hardware. Desarrollo y pruebas en un solo ordenador, sin hardware; arquitectura preparada para nube/local y puentes Raspberry sin bloquear el MVP.
+- Ángel: «por tanto el servidor va a ser multitenant». Anotado en README y AGENTS: tenant aislado por restaurante/local, varios locales por restaurante, roles por tenant, un tenant en instalación local, tests de aislamiento.
