@@ -173,3 +173,18 @@
 - Probado en local: 4 tests en verde, typecheck en verde, build Next en verde y humo real por HTTP de quiosco → pedido → cocina. Docker no estaba disponible en esta máquina, así que Compose queda escrito pero no ejecutado aquí.
 - Falta: login real con contraseña/PIN, offline, stock/recetas, personal, caja/arqueo, descuentos, impresora/datáfono, pago real, VERI*FACTU y restaurante real. No es producción.
 - Subido a GitHub en commit `0f8ff69`. El fichero `.github/workflows/ci.yml` quedó solo en local: GitHub devolvió 403 al crear el árbol con workflow, permiso de la integración. CI escrita, pendiente de subir cuando el permiso lo permita.
+
+## 2026-12-27 — Servidores MCP en nuestra nube
+
+- Ángel: «Los servidores mcp irán en la nube claro». Anotado en `docs/arquitectura.md` sección 19.8, README y AGENTS regla 32: MCP de cliente, empleado y gerente en nuestra nube KANTADO, llave por persona/tenant/local revocable, límites en código, auditoría y confirmación para precios, carta, personal y dinero. Desarrollo/QA separado, sin datos reales. Autoalojado puede correrlos en su servidor.
+
+## 2026-12-27 — Segunda tanda programada
+
+- Ángel: «Venga». Construida segunda tanda: login real dueño/gerente con correo y contraseña con hash scrypt y sesión firmada HttpOnly; empleado con PIN personal; quiosco con código de dispositivo. Tenant/local siempre desde la sesión.
+- Stock/receta simple: ingredientes en milésimas enteras, cada pedido descuenta su receta, 86 automático si falta stock, entrada/merma/ajuste con motivo y auditoría, sin stock negativo.
+- Personal `/personal`: cuadro de hoy, fichaje entrada/pausa/fin pausa/salida, estación y quién está ahora.
+- Caja ciega en `/admin`: abrir con fondo, no enseña lo esperado hasta cerrar, cierre con conteo, esperado y diferencia en céntimos, auditado.
+- Descuento en TPV con motivo, límite por rol, PIN de encargado/gerente por encima y auditoría. Ticket demo numerado en texto imprimible, sin validez fiscal ni VERI*FACTU.
+- Todo Mongo cuando hay `MONGODB_URI`, con transacciones y semilla idempotente; sin Mongo, memoria local. Lógica en código, dinero en céntimos.
+- Probado: 8 tests en verde, typecheck y build en verde, humo HTTP real con login gerente, PIN caja/cocina, caja, pedido con descuento aprobado, ticket, fichaje, cocina, stock, merma/86, cierre de caja y auditoría. Docker/Mongo no ejecutado en esta máquina.
+- Falta: offline, proveedores/compras, turnos editables y coste laboral en vivo, anulaciones/devoluciones, impresora/datáfono, pago real, VERI*FACTU, MCP en nube y restaurante real. No es producción.

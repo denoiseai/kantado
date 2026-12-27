@@ -1,18 +1,39 @@
 export type Role = "dueno" | "gerente" | "encargado" | "camarero" | "cocina" | "caja" | "quiosco";
 export type Channel = "kiosko" | "tpv";
 export type OrderStatus = "recibido" | "preparando" | "listo" | "entregado";
-export interface User { id: string; tenantId: string; localId: string; name: string; role: Role }
+export interface User { id: string; tenantId: string; localId: string; name: string; role: Role; email?: string; passwordHash?: string; pinHash?: string; station?: string; hourlyCostCents?: number }
+export type PublicUser = Omit<User, "passwordHash" | "pinHash">;
+export const publicUser = (u: User): PublicUser => { const { passwordHash, pinHash, ...rest } = u; return rest; };
 export interface MenuItem { id: string; tenantId: string; localId: string; station: string; priceCents: number; taxRateBps: number; allergens: string[]; name: { es: string; en: string }; description: { es: string; en: string }; available: boolean }
+export interface Ingredient { id: string; tenantId: string; localId: string; name: string; unit: "g" | "ml" | "ud"; stockMilli: number; minMilli: number }
+export interface RecipeLine { ingredientId: string; qtyMilli: number }
+export interface Recipe { id: string; tenantId: string; localId: string; itemId: string; lines: RecipeLine[] }
 export interface OrderLine { itemId: string; nameEs: string; station: string; qty: number; unitPriceCents: number; lineTotalCents: number; allergens: string[] }
-export interface Order { id: string; tenantId: string; localId: string; clientOrderId: string; pickupCode: string; channel: Channel; status: OrderStatus; lines: OrderLine[]; totalCents: number; taxCents: number; payment: { method: "tarjeta_simulada" | "efectivo"; status: "pagado_simulado" | "pagado_efectivo"; amountCents: number }; createdAt: string; promisedAt: string }
-export interface CreateOrderInput { clientOrderId: string; channel: Channel; paymentMethod: "tarjeta_simulada" | "efectivo"; lines: { itemId: string; qty: number }[] }
-
+export interface Discount { percentBps: number; amountCents: number; reason: string; requestedBy: string; approvedBy?: string }
+export interface Order { id: string; tenantId: string; localId: string; clientOrderId: string; pickupCode: string; ticketNumber: string; channel: Channel; status: OrderStatus; lines: OrderLine[]; subtotalCents: number; discount?: Discount; totalCents: number; taxCents: number; payment: { method: "tarjeta_simulada" | "efectivo"; status: "pagado_simulado" | "pagado_efectivo"; amountCents: number }; createdBy: string; createdAt: string; promisedAt: string }
+export interface CreateOrderInput { clientOrderId: string; channel: Channel; paymentMethod: "tarjeta_simulada" | "efectivo"; lines: { itemId: string; qty: number }[]; discountPercentBps?: number; discountReason?: string; approverPinHash?: string }
+export interface Shift { id: string; tenantId: string; localId: string; userId: string; date: string; start: string; end: string; station: string }
+export interface ClockEvent { id: string; tenantId: string; localId: string; userId: string; action: "entrada" | "salida" | "pausa" | "fin_pausa"; station: string; at: string }
+export interface CashSession { id: string; tenantId: string; localId: string; openedBy: string; openedAt: string; floatCents: number; closedBy?: string; closedAt?: string; countedCents?: number; expectedCents?: number; differenceCents?: number }
+export interface AuditEvent { id: string; tenantId: string; localId: string; actorId: string; type: string; detail: string; at: string }
+export interface State { users: User[]; menu: MenuItem[]; ingredients: Ingredient[]; recipes: Recipe[]; orders: Order[]; shifts: Shift[]; clocks: ClockEvent[]; cash: CashSession[]; audits: AuditEvent[] }
+const PASS = "kantado-demo-salt:24f982c46179d326b900143da0536d57014f208faedaa9e86d86005235eb8f2e";
+const PIN: Record<string, string> = {
+  "1111": "kantado-demo-salt:94a3095a12721ec34cc65e698f9c3bc6eb55eea7f1382c091e515317d54ee16e",
+  "2222": "kantado-demo-salt:a756d8ef5b8be764517bd595e3f1c5ff550d0fe86c55b7b7c55fceb6d40d9029",
+  "3333": "kantado-demo-salt:391bf189eec5cc94d3730997a6c7985e5c5005f20718f6a48eb27bdd505e1c4a",
+  "4444": "kantado-demo-salt:9e1119e981f629ddc52a683b63efb18c66e37118c0ea6a813dc5d8fde6f1c4b3",
+  "9999": "kantado-demo-salt:6edf416060e5e5ac3ce07f1382557c750553a109318c326eb1075dab54fac2a9",
+};
 export const seedUsers: User[] = [
-  { id: "gerente-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Gerente demo", role: "gerente" },
-  { id: "quiosco-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Quiosco 1", role: "quiosco" },
-  { id: "caja-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Caja demo", role: "caja" },
-  { id: "cocina-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Cocina demo", role: "cocina" },
-  { id: "gerente-otro", tenantId: "tenant-otro", localId: "local-otro", name: "Gerente otro restaurante", role: "gerente" },
+  { id: "dueno-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Dueña demo", role: "dueno", email: "dueno@kantado.local", passwordHash: PASS, hourlyCostCents: 0 },
+  { id: "gerente-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Gerente demo", role: "gerente", email: "gerente@kantado.local", passwordHash: PASS, pinHash: PIN["4444"], station: "sala", hourlyCostCents: 1800 },
+  { id: "encargado-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Encargada demo", role: "encargado", pinHash: PIN["4444"], station: "sala", hourlyCostCents: 1500 },
+  { id: "quiosco-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Quiosco 1", role: "quiosco", pinHash: PIN["9999"], station: "quiosco" },
+  { id: "caja-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Caja demo", role: "caja", pinHash: PIN["1111"], station: "caja", hourlyCostCents: 1200 },
+  { id: "cocina-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Cocina demo", role: "cocina", pinHash: PIN["2222"], station: "plancha", hourlyCostCents: 1300 },
+  { id: "camarero-demo", tenantId: "tenant-demo", localId: "local-centro", name: "Camarero demo", role: "camarero", pinHash: PIN["3333"], station: "sala", hourlyCostCents: 1200 },
+  { id: "gerente-otro", tenantId: "tenant-otro", localId: "local-otro", name: "Gerente otro restaurante", role: "gerente", email: "gerente@otro.local", passwordHash: PASS },
 ];
 export const seedMenu: MenuItem[] = [
   { id: "burger", tenantId: "tenant-demo", localId: "local-centro", station: "plancha", priceCents: 895, taxRateBps: 1000, allergens: ["gluten", "huevo"], name: { es: "Hamburguesa KANTADO", en: "KANTADO burger" }, description: { es: "Ternera, queso y salsa de la casa", en: "Beef, cheese and house sauce" }, available: true },
@@ -21,63 +42,165 @@ export const seedMenu: MenuItem[] = [
   { id: "refresco", tenantId: "tenant-demo", localId: "local-centro", station: "barra", priceCents: 250, taxRateBps: 1000, allergens: [], name: { es: "Refresco", en: "Soft drink" }, description: { es: "33 cl, bien frío", en: "33 cl, chilled" }, available: true },
   { id: "secreto", tenantId: "tenant-otro", localId: "local-otro", station: "plancha", priceCents: 100, taxRateBps: 1000, allergens: [], name: { es: "Plato de otro restaurante", en: "Other restaurant dish" }, description: { es: "No debe verse en demo", en: "Must not appear in demo" }, available: true },
 ];
-
-export function can(user: User, action: "menu:read" | "order:create" | "order:read" | "order:advance") {
+const ing = (id: string, name: string, unit: Ingredient["unit"], stock: number, min: number): Ingredient => ({ id, tenantId: "tenant-demo", localId: "local-centro", name, unit, stockMilli: stock * 1000, minMilli: min * 1000 });
+export const seedIngredients: Ingredient[] = [ing("pan", "Pan de hamburguesa", "ud", 40, 10), ing("ternera", "Ternera", "g", 6000, 1200), ing("queso", "Queso", "g", 1000, 200), ing("patata", "Patata", "g", 9000, 1500), ing("lechuga", "Lechuga", "g", 1600, 400), ing("tomate", "Tomate", "g", 1000, 250), ing("nuez", "Nuez", "g", 100, 50), ing("lata", "Refresco lata", "ud", 48, 12)];
+const rec = (itemId: string, lines: [string, number][]): Recipe => ({ id: `receta-${itemId}`, tenantId: "tenant-demo", localId: "local-centro", itemId, lines: lines.map(([ingredientId, qty]) => ({ ingredientId, qtyMilli: qty * 1000 })) });
+export const seedRecipes: Recipe[] = [rec("burger", [["pan", 1], ["ternera", 120], ["queso", 20]]), rec("patatas", [["patata", 150]]), rec("ensalada", [["lechuga", 80], ["tomate", 50], ["nuez", 10]]), rec("refresco", [["lata", 1]])];
+export function seedShifts(now = new Date()): Shift[] {
+  const date = now.toISOString().slice(0, 10);
+  const mk = (userId: string, start: string, end: string, station: string): Shift => ({ id: `turno-${userId}-${date}`, tenantId: "tenant-demo", localId: "local-centro", userId, date, start, end, station });
+  return [mk("gerente-demo", "09:00", "17:00", "sala"), mk("caja-demo", "10:00", "18:00", "caja"), mk("cocina-demo", "10:00", "18:00", "plancha"), mk("camarero-demo", "12:00", "20:00", "sala")];
+}
+export function seedState(): State { return structuredClone({ users: seedUsers, menu: seedMenu, ingredients: seedIngredients, recipes: seedRecipes, orders: [], shifts: seedShifts(), clocks: [], cash: [], audits: [] }); }
+export type Action = "menu:read" | "order:create" | "order:read" | "order:advance" | "stock:read" | "stock:write" | "staff:read" | "cash:write" | "audit:read";
+export function can(user: User, action: Action) {
   if (["dueno", "gerente", "encargado"].includes(user.role)) return true;
   if (action === "menu:read") return true;
   if (action === "order:create") return ["quiosco", "caja", "camarero"].includes(user.role);
   if (action === "order:read") return ["quiosco", "caja", "camarero", "cocina"].includes(user.role);
-  return user.role === "cocina";
+  if (action === "order:advance") return user.role === "cocina";
+  if (action === "stock:read") return ["cocina", "caja"].includes(user.role);
+  if (action === "staff:read") return user.role !== "quiosco";
+  if (action === "cash:write") return user.role === "caja";
+  return false;
 }
-export function requireCan(user: User, action: Parameters<typeof can>[1]) {
-  if (!can(user, action)) throw new Error(`Sin permiso: ${user.role} no puede ${action}`);
+export function requireCan(user: User, action: Action) { if (!can(user, action)) throw new Error(`Sin permiso: ${user.role} no puede ${action}`); }
+export function formatMoney(cents: number, lang: "es" | "en" = "es") { return new Intl.NumberFormat(lang === "es" ? "es-ES" : "en-GB", { style: "currency", currency: "EUR" }).format(cents / 100); }
+const sameLocal = (u: User, x: { tenantId: string; localId: string }) => x.tenantId === u.tenantId && x.localId === u.localId;
+function audit(state: State, user: User, type: string, detail: string, now = new Date()) { state.audits.push({ id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, actorId: user.id, type, detail, at: now.toISOString() }); }
+export function menuWithStock(state: State, user: User): MenuItem[] {
+  requireCan(user, "menu:read");
+  return state.menu.filter((m) => sameLocal(user, m)).map((m) => {
+    const recipe = state.recipes.find((r) => sameLocal(user, r) && r.itemId === m.id);
+    const hasStock = !recipe || recipe.lines.every((l) => (state.ingredients.find((i) => sameLocal(user, i) && i.id === l.ingredientId)?.stockMilli ?? 0) >= l.qtyMilli);
+    return { ...m, available: m.available && hasStock };
+  });
 }
-export function formatMoney(cents: number, lang: "es" | "en" = "es") {
-  return new Intl.NumberFormat(lang === "es" ? "es-ES" : "en-GB", { style: "currency", currency: "EUR" }).format(cents / 100);
-}
-function pickupCode(clientOrderId: string) {
-  let hash = 0; for (const c of clientOrderId) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
-  return `K-${String(1000 + (hash % 9000))}`;
-}
-export function buildOrder(user: User, menu: MenuItem[], input: CreateOrderInput, now = new Date()): Order {
+function pickupCode(clientOrderId: string) { let hash = 0; for (const c of clientOrderId) hash = (hash * 31 + c.charCodeAt(0)) >>> 0; return `K-${String(1000 + (hash % 9000))}`; }
+const DISCOUNT_LIMIT_BPS: Record<Role, number> = { dueno: 10000, gerente: 5000, encargado: 2500, caja: 1000, camarero: 1000, cocina: 0, quiosco: 0 };
+export function createOrderInState(state: State, user: User, input: CreateOrderInput, now = new Date()): Order {
   requireCan(user, "order:create");
+  const existing = state.orders.find((o) => o.tenantId === user.tenantId && o.clientOrderId === input.clientOrderId);
+  if (existing) return existing;
   if (!input.clientOrderId || !input.lines.length) throw new Error("Pedido vacío");
+  const menu = menuWithStock(state, user);
   const lines = input.lines.map(({ itemId, qty }) => {
     if (!Number.isInteger(qty) || qty < 1 || qty > 50) throw new Error("Cantidad no válida");
-    const item = menu.find((m) => m.id === itemId && m.tenantId === user.tenantId && m.localId === user.localId && m.available);
-    if (!item) throw new Error(`Plato no disponible en este local: ${itemId}`);
+    const item = menu.find((m) => m.id === itemId && m.available);
+    if (!item) throw new Error(`Plato no disponible o sin stock (86): ${itemId}`);
     return { itemId, nameEs: item.name.es, station: item.station, qty, unitPriceCents: item.priceCents, lineTotalCents: item.priceCents * qty, allergens: item.allergens };
   });
-  const totalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
-  // Precios con IVA incluido. En esta tanda todos los platos demo van al 10 %.
+  const need = new Map<string, number>();
+  for (const line of lines) for (const rl of state.recipes.find((r) => sameLocal(user, r) && r.itemId === line.itemId)?.lines ?? []) need.set(rl.ingredientId, (need.get(rl.ingredientId) ?? 0) + rl.qtyMilli * line.qty);
+  for (const [id, qty] of need) { const ingr = state.ingredients.find((i) => sameLocal(user, i) && i.id === id); if (!ingr || ingr.stockMilli < qty) throw new Error(`Sin stock suficiente: ${ingr?.name ?? id}`); }
+  const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
+  let discount: Discount | undefined; const percentBps = input.discountPercentBps ?? 0;
+  if (percentBps) {
+    if (!Number.isInteger(percentBps) || percentBps < 0 || percentBps > 10000) throw new Error("Descuento no válido");
+    if (!input.discountReason?.trim()) throw new Error("El descuento necesita motivo");
+    let approvedBy: string | undefined;
+    if (percentBps > DISCOUNT_LIMIT_BPS[user.role]) {
+      const approver = state.users.find((u) => sameLocal(user, u) && u.pinHash && u.pinHash === input.approverPinHash && ["dueno", "gerente", "encargado"].includes(u.role));
+      if (!approver) throw new Error("Descuento por encima de tu límite: falta PIN de encargado o gerente");
+      approvedBy = approver.id;
+    }
+    discount = { percentBps, amountCents: Math.round(subtotalCents * percentBps / 10000), reason: input.discountReason.trim(), requestedBy: user.id, approvedBy };
+  }
+  const totalCents = subtotalCents - (discount?.amountCents ?? 0);
   const taxCents = totalCents - Math.round(totalCents / 1.1);
-  return { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, clientOrderId: input.clientOrderId, pickupCode: pickupCode(input.clientOrderId), channel: input.channel, status: "recibido", lines, totalCents, taxCents, payment: { method: input.paymentMethod, status: input.paymentMethod === "efectivo" ? "pagado_efectivo" : "pagado_simulado", amountCents: totalCents }, createdAt: now.toISOString(), promisedAt: new Date(now.getTime() + 12 * 60000).toISOString() };
+  for (const [id, qty] of need) state.ingredients.find((i) => sameLocal(user, i) && i.id === id)!.stockMilli -= qty;
+  const day = now.toISOString().slice(0, 10).replaceAll("-", "");
+  const seq = state.orders.filter((o) => sameLocal(user, o) && o.createdAt.startsWith(now.toISOString().slice(0, 10))).length + 1;
+  const order: Order = { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, clientOrderId: input.clientOrderId, pickupCode: pickupCode(input.clientOrderId), ticketNumber: `${day}-${String(seq).padStart(4, "0")}`, channel: input.channel, status: "recibido", lines, subtotalCents, discount, totalCents, taxCents, payment: { method: input.paymentMethod, status: input.paymentMethod === "efectivo" ? "pagado_efectivo" : "pagado_simulado", amountCents: totalCents }, createdBy: user.id, createdAt: now.toISOString(), promisedAt: new Date(now.getTime() + 12 * 60000).toISOString() };
+  state.orders.push(order);
+  if (discount) audit(state, user, "descuento", `Ticket ${order.ticketNumber}: -${discount.amountCents} céntimos (${percentBps / 100}%) · ${discount.reason}${discount.approvedBy ? ` · aprobado por ${discount.approvedBy}` : ""}`, now);
+  return order;
 }
-export function nextStatus(status: OrderStatus): OrderStatus {
-  return status === "recibido" ? "preparando" : status === "preparando" ? "listo" : "entregado";
+export function ticketText(order: Order) {
+  const rows = order.lines.map((l) => `${l.qty} x ${l.nameEs}  ${formatMoney(l.lineTotalCents)}`);
+  return ["KANTADO — restaurante demo", `Ticket ${order.ticketNumber} · Recogida ${order.pickupCode}`, new Date(order.createdAt).toLocaleString("es-ES"), "------------------------------", ...rows, "------------------------------", `Subtotal ${formatMoney(order.subtotalCents)}`, ...(order.discount ? [`Descuento ${order.discount.percentBps / 100}% (${order.discount.reason}) -${formatMoney(order.discount.amountCents)}`] : []), `TOTAL ${formatMoney(order.totalCents)}`, `IVA incluido ${formatMoney(order.taxCents)}`, `Pago: ${order.payment.method.replaceAll("_", " ")}`, "", "Ticket demo sin validez fiscal. Sin VERI*FACTU."].join("\n");
 }
-
+export function adjustStockInState(state: State, user: User, input: { ingredientId: string; deltaMilli: number; type: "entrada" | "merma" | "ajuste"; reason: string }) {
+  requireCan(user, "stock:write");
+  if (!Number.isInteger(input.deltaMilli) || input.deltaMilli === 0) throw new Error("Cantidad no válida");
+  if (!input.reason?.trim()) throw new Error("Falta el motivo");
+  if (input.type === "merma" && input.deltaMilli > 0) throw new Error("La merma resta stock");
+  if (input.type === "entrada" && input.deltaMilli < 0) throw new Error("La entrada suma stock");
+  const ingr = state.ingredients.find((i) => sameLocal(user, i) && i.id === input.ingredientId);
+  if (!ingr) throw new Error("Ingrediente no encontrado en este local");
+  if (ingr.stockMilli + input.deltaMilli < 0) throw new Error("El stock no puede quedar negativo");
+  ingr.stockMilli += input.deltaMilli;
+  audit(state, user, input.type, `${ingr.name}: ${input.deltaMilli / 1000} ${ingr.unit} · ${input.reason.trim()}`);
+  return ingr;
+}
+export function staffView(state: State, user: User) {
+  requireCan(user, "staff:read");
+  const employees = state.users.filter((u) => sameLocal(user, u) && u.role !== "quiosco").map(publicUser);
+  const shifts = state.shifts.filter((s) => sameLocal(user, s));
+  const clocks = state.clocks.filter((c) => sameLocal(user, c)).slice(-100);
+  const now = employees.map((e) => { const last = [...clocks].reverse().find((c) => c.userId === e.id); return { userId: e.id, name: e.name, role: e.role, present: !!last && last.action !== "salida", paused: last?.action === "pausa", station: last && last.action !== "salida" ? last.station : null, since: last?.at ?? null }; });
+  return { employees, shifts, clocks, now };
+}
+export function clockInState(state: State, user: User, input: { action: ClockEvent["action"]; station?: string }, now = new Date()) {
+  if (user.role === "quiosco") throw new Error("El quiosco no ficha");
+  const last = [...state.clocks].reverse().find((c) => sameLocal(user, c) && c.userId === user.id);
+  const present = !!last && last.action !== "salida";
+  if (input.action === "entrada" && present) throw new Error("Ya estás dentro");
+  if (input.action !== "entrada" && !present) throw new Error("Primero ficha la entrada");
+  if (input.action === "pausa" && last?.action === "pausa") throw new Error("Ya estás en pausa");
+  if (input.action === "fin_pausa" && last?.action !== "pausa") throw new Error("No estás en pausa");
+  const event: ClockEvent = { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, userId: user.id, action: input.action, station: input.station?.trim() || user.station || "sala", at: now.toISOString() };
+  state.clocks.push(event); return event;
+}
+export function cashView(state: State, user: User) {
+  requireCan(user, "cash:write");
+  const open = state.cash.find((c) => sameLocal(user, c) && !c.closedAt);
+  const closed = state.cash.filter((c) => sameLocal(user, c) && c.closedAt).slice(-10).reverse();
+  return { open: open ? { id: open.id, openedBy: open.openedBy, openedAt: open.openedAt, floatCents: open.floatCents } : null, closed };
+}
+export function openCashInState(state: State, user: User, floatCents: number, now = new Date()) {
+  requireCan(user, "cash:write");
+  if (!Number.isInteger(floatCents) || floatCents < 0) throw new Error("Fondo no válido");
+  if (state.cash.some((c) => sameLocal(user, c) && !c.closedAt)) throw new Error("Ya hay una caja abierta");
+  const session: CashSession = { id: crypto.randomUUID(), tenantId: user.tenantId, localId: user.localId, openedBy: user.id, openedAt: now.toISOString(), floatCents };
+  state.cash.push(session); audit(state, user, "caja_apertura", `Fondo ${floatCents} céntimos`, now); return session;
+}
+export function closeCashInState(state: State, user: User, countedCents: number, now = new Date()) {
+  requireCan(user, "cash:write");
+  if (!Number.isInteger(countedCents) || countedCents < 0) throw new Error("Conteo no válido");
+  const session = state.cash.find((c) => sameLocal(user, c) && !c.closedAt);
+  if (!session) throw new Error("No hay caja abierta");
+  const cashSales = state.orders.filter((o) => sameLocal(user, o) && o.payment.method === "efectivo" && o.createdAt >= session.openedAt).reduce((s, o) => s + o.totalCents, 0);
+  session.expectedCents = session.floatCents + cashSales; session.countedCents = countedCents; session.differenceCents = countedCents - session.expectedCents;
+  session.closedBy = user.id; session.closedAt = now.toISOString();
+  audit(state, user, "caja_cierre", `Contado ${countedCents}, esperado ${session.expectedCents}, diferencia ${session.differenceCents} céntimos`, now);
+  return session;
+}
+export function nextStatus(status: OrderStatus): OrderStatus { return status === "recibido" ? "preparando" : status === "preparando" ? "listo" : "entregado"; }
 export interface Store {
-  user(id: string): Promise<User>;
-  menu(user: User): Promise<MenuItem[]>;
-  createOrder(user: User, input: CreateOrderInput): Promise<Order>;
-  orders(user: User): Promise<Order[]>;
-  advance(user: User, orderId: string): Promise<Order>;
+  userById(id: string): Promise<User | null>; userByEmail(email: string): Promise<User | null>;
+  menu(user: User): Promise<MenuItem[]>; createOrder(user: User, input: CreateOrderInput): Promise<Order>;
+  orders(user: User): Promise<Order[]>; advance(user: User, orderId: string): Promise<Order>;
+  inventory(user: User): Promise<{ ingredients: Ingredient[]; recipes: Recipe[]; menu: MenuItem[] }>;
+  adjustStock(user: User, input: Parameters<typeof adjustStockInState>[2]): Promise<Ingredient>;
+  staff(user: User): Promise<ReturnType<typeof staffView>>; clock(user: User, input: { action: ClockEvent["action"]; station?: string }): Promise<ClockEvent>;
+  cash(user: User): Promise<ReturnType<typeof cashView>>; openCash(user: User, floatCents: number): Promise<CashSession>; closeCash(user: User, countedCents: number): Promise<CashSession>;
+  audits(user: User): Promise<AuditEvent[]>;
 }
 export class MemoryStore implements Store {
-  ordersData: Order[] = [];
-  async user(id: string) { const u = seedUsers.find((x) => x.id === id); if (!u) throw new Error("Usuario demo no válido"); return u; }
-  async menu(user: User) { requireCan(user, "menu:read"); return seedMenu.filter((m) => m.tenantId === user.tenantId && m.localId === user.localId && m.available); }
-  async createOrder(user: User, input: CreateOrderInput) {
-    const existing = this.ordersData.find((o) => o.tenantId === user.tenantId && o.clientOrderId === input.clientOrderId);
-    if (existing) return existing;
-    const order = buildOrder(user, seedMenu, input); this.ordersData.push(order); return order;
-  }
-  async orders(user: User) { requireCan(user, "order:read"); return this.ordersData.filter((o) => o.tenantId === user.tenantId && o.localId === user.localId).slice().reverse(); }
-  async advance(user: User, orderId: string) {
-    requireCan(user, "order:advance");
-    const order = this.ordersData.find((o) => o.id === orderId && o.tenantId === user.tenantId && o.localId === user.localId);
-    if (!order) throw new Error("Pedido no encontrado en este local");
-    order.status = nextStatus(order.status); return order;
-  }
+  state: State = seedState();
+  async userById(id: string) { return this.state.users.find((u) => u.id === id) ?? null; }
+  async userByEmail(email: string) { return this.state.users.find((u) => u.email?.toLowerCase() === email.toLowerCase()) ?? null; }
+  async menu(user: User) { return menuWithStock(this.state, user).filter((m) => m.available); }
+  async createOrder(user: User, input: CreateOrderInput) { return createOrderInState(this.state, user, input); }
+  async orders(user: User) { requireCan(user, "order:read"); return this.state.orders.filter((o) => sameLocal(user, o)).slice().reverse(); }
+  async advance(user: User, orderId: string) { requireCan(user, "order:advance"); const order = this.state.orders.find((o) => o.id === orderId && sameLocal(user, o)); if (!order) throw new Error("Pedido no encontrado en este local"); order.status = nextStatus(order.status); return order; }
+  async inventory(user: User) { requireCan(user, "stock:read"); return { ingredients: this.state.ingredients.filter((i) => sameLocal(user, i)), recipes: this.state.recipes.filter((r) => sameLocal(user, r)), menu: menuWithStock(this.state, user) }; }
+  async adjustStock(user: User, input: Parameters<typeof adjustStockInState>[2]) { return adjustStockInState(this.state, user, input); }
+  async staff(user: User) { return staffView(this.state, user); }
+  async clock(user: User, input: { action: ClockEvent["action"]; station?: string }) { return clockInState(this.state, user, input); }
+  async cash(user: User) { return cashView(this.state, user); }
+  async openCash(user: User, floatCents: number) { return openCashInState(this.state, user, floatCents); }
+  async closeCash(user: User, countedCents: number) { return closeCashInState(this.state, user, countedCents); }
+  async audits(user: User) { requireCan(user, "audit:read"); return this.state.audits.filter((a) => sameLocal(user, a)).slice().reverse(); }
 }

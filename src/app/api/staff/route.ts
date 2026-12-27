@@ -1,0 +1,3 @@
+import { currentUser, jsonError, store } from "@/lib/server";
+export const dynamic = "force-dynamic";
+export async function GET(req: Request) { try { return Response.json(await store().staff(await currentUser(req))); } catch (e) { return jsonError(e); } }

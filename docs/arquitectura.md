@@ -16,9 +16,9 @@ Principio que manda sobre todo lo demás: **el restaurante vende aunque se caiga
 | Archivos (fotos) | Almacén de objetos UE o disco local | Fotos de platos, carta, albaranes, facturas, APPCC |
 | Agente local | Raspberry Pi Zero 2 W por estación | Impresora térmica USB y datáfono certificado USB |
 | IA local OpenCode | Ordenador/servidor del local | Carta desde foto, previsión, avisos; datos sin salir |
-| MCP gerente | Junto al servidor | Manejar KANTADO desde Muse con permisos y auditoría |
-| MCP/API cliente | Junto al servidor, superficie pública separada | Que el cliente pida desde su propio Muse: carta, alérgenos, tiempo, pago, recogida y aviso de listo |
-| MCP/API empleado | Junto al servidor, superficie privada por persona | Que cada empleado vea y gestione solo lo suyo: turnos, cambios, fichaje, estación, formación, incidencias, horas y avisos |
+| MCP gerente | **En nuestra nube** | Manejar KANTADO desde Muse con permisos y auditoría |
+| MCP/API cliente | **En nuestra nube**, superficie pública separada | Que el cliente pida desde su propio Muse: carta, alérgenos, tiempo, pago, recogida y aviso de listo |
+| MCP/API empleado | **En nuestra nube**, superficie privada por persona | Que cada empleado vea y gestione solo lo suyo: turnos, cambios, fichaje, estación, formación, incidencias, horas y avisos |
 
 En un solo ordenador (desarrollo y MVP) todo esto son procesos locales: Next.js, MongoDB local en Docker como replica set de un nodo, cola en el mismo proceso y agente simulado que imprime en pantalla o en PDF. La arquitectura no obliga a tener nube para empezar.
 
@@ -356,6 +356,10 @@ Nada de esto bloquea empezar: en un ordenador corre Next.js con MongoDB local en
 - Hardware real probado: Raspberry, impresora térmica, quiosco/tablet y datáfono en un restaurante de verdad.
 - Precio llano por local publicado, cuando coste real y primer restaurante lo validen.
 - Restaurante real probando el servicio completo antes de prometer producción.
+
+### 19.8 Servidores MCP en nuestra nube (Ángel, 2026-12-27)
+
+Ángel: «Los servidores mcp irán en la nube claro». Los MCP de **cliente, empleado y gerente** corren en **nuestra nube KANTADO**, no en el ordenador del restaurante ni en el Muse de cada persona: Muse se conecta a nuestra nube y nuestra nube habla con el servidor KANTADO del tenant. Cada conexión lleva **llave por persona, tenant y local**, revocable al instante; el tenant sale de la llave, nunca de lo que pida el modelo. Límites duros en código, auditoría completa y confirmación explícita para precios, carta, personal y dinero. El MCP de **desarrollo/QA** va separado, sin datos reales ni llaves de restaurantes. Quien se autoaloje KANTADO puede correr sus MCP en su servidor con el mismo código abierto; en el servicio que vendemos, van en nuestra nube.
 
 ## 20. Cliente desde su propio Muse: MCP/API de cliente
 

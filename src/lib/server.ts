@@ -1,4 +1,5 @@
-import { MemoryStore, type Store } from "./domain";
+import { cookieFrom, hashSecret, readSession } from "./auth";
+import { MemoryStore, publicUser, type Store } from "./domain";
 import { MongoStore } from "./mongo";
 const globalStore = globalThis as typeof globalThis & { kantadoStore?: Store };
 export function store(): Store {
@@ -6,8 +7,13 @@ export function store(): Store {
   return globalStore.kantadoStore;
 }
 export async function currentUser(req: Request) {
-  return store().user(req.headers.get("x-kantado-user") || "gerente-demo");
+  const userId = readSession(cookieFrom(req));
+  const user = userId ? await store().userById(userId) : null;
+  if (!user) throw new Error("Entra primero");
+  return user;
 }
+export { publicUser, hashSecret };
 export function jsonError(e: unknown) {
-  return Response.json({ error: e instanceof Error ? e.message : "Error" }, { status: 400 });
+  const message = e instanceof Error ? e.message : "Error";
+  return Response.json({ error: message }, { status: message === "Entra primero" ? 401 : 400 });
 }

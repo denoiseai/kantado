@@ -1,26 +1,74 @@
 import { describe, expect, it } from "vitest";
-import { MemoryStore } from "./domain";
+import { MemoryStore, ticketText } from "./domain";
+import { hashSecret, makeSession, readSession, verifySecret } from "./auth";
 const input = { clientOrderId: "pedido-1", channel: "kiosko" as const, paymentMethod: "tarjeta_simulada" as const, lines: [{ itemId: "burger", qty: 2 }, { itemId: "patatas", qty: 1 }] };
-describe("KANTADO primera tanda", () => {
-  it("aísla carta y pedidos entre tenants", async () => {
-    const s = new MemoryStore(); const demo = await s.user("gerente-demo"); const otro = await s.user("gerente-otro");
+async function user(s: MemoryStore, id: string) { const u = await s.userById(id); if (!u) throw new Error(id); return u; }
+describe("KANTADO", () => {
+  it("aísla carta, pedidos, stock y personal entre tenants", async () => {
+    const s = new MemoryStore(); const demo = await user(s, "gerente-demo"); const otro = await user(s, "gerente-otro");
     expect((await s.menu(demo)).map(m => m.id)).not.toContain("secreto");
-    await s.createOrder(await s.user("quiosco-demo"), input);
+    await s.createOrder(await user(s, "quiosco-demo"), input);
     expect(await s.orders(otro)).toHaveLength(0);
+    expect((await s.inventory(otro)).ingredients).toHaveLength(0);
+    expect((await s.staff(otro)).employees.map(e => e.id)).not.toContain("caja-demo");
   });
-  it("pedido idempotente, céntimos e IVA incluido", async () => {
-    const s = new MemoryStore(); const q = await s.user("quiosco-demo");
+  it("pedido idempotente, céntimos, IVA, ticket y descuento de stock por receta", async () => {
+    const s = new MemoryStore(); const q = await user(s, "quiosco-demo");
+    const before = (await s.inventory(await user(s, "gerente-demo"))).ingredients.find(i => i.id === "ternera")!.stockMilli;
     const a = await s.createOrder(q, input); const b = await s.createOrder(q, input);
-    expect(b.id).toBe(a.id); expect(a.totalCents).toBe(2135); expect(a.taxCents).toBe(194); expect(a.pickupCode).toMatch(/^K-\d{4}$/);
-    expect(a.lines[0].station).toBe("plancha"); expect(a.lines[0].allergens).toContain("gluten");
+    expect(b.id).toBe(a.id); expect(a.subtotalCents).toBe(2135); expect(a.totalCents).toBe(2135); expect(a.taxCents).toBe(194);
+    expect(a.pickupCode).toMatch(/^K-\d{4}$/); expect(a.ticketNumber).toMatch(/^\d{8}-0001$/);
+    expect(ticketText(a)).toContain("sin validez fiscal");
+    const after = (await s.inventory(await user(s, "gerente-demo"))).ingredients.find(i => i.id === "ternera")!.stockMilli;
+    expect(before - after).toBe(240_000);
   });
-  it("cocina avanza y quiosco no puede avanzar", async () => {
-    const s = new MemoryStore(); const o = await s.createOrder(await s.user("quiosco-demo"), input);
-    await expect(s.advance(await s.user("quiosco-demo"), o.id)).rejects.toThrow("Sin permiso");
-    expect((await s.advance(await s.user("cocina-demo"), o.id)).status).toBe("preparando");
+  it("86 automático y merma auditada sin stock negativo", async () => {
+    const s = new MemoryStore(); const g = await user(s, "gerente-demo");
+    await s.adjustStock(g, { ingredientId: "nuez", deltaMilli: -100_000, type: "merma", reason: "caducada" });
+    expect((await s.menu(g)).map(m => m.id)).not.toContain("ensalada");
+    await expect(s.createOrder(await user(s, "quiosco-demo"), { ...input, clientOrderId: "p86", lines: [{ itemId: "ensalada", qty: 1 }] })).rejects.toThrow("86");
+    await expect(s.adjustStock(g, { ingredientId: "nuez", deltaMilli: -1000, type: "merma", reason: "otra" })).rejects.toThrow("negativo");
+    expect((await s.audits(g))[0].detail).toContain("caducada");
   });
-  it("carta ES/EN", async () => {
-    const s = new MemoryStore(); const menu = await s.menu(await s.user("gerente-demo"));
-    expect(menu[0].name).toEqual({ es: "Hamburguesa KANTADO", en: "KANTADO burger" });
+  it("descuento con motivo, límite por rol, PIN aprobador y auditoría", async () => {
+    const s = new MemoryStore(); const caja = await user(s, "caja-demo");
+    const base = { clientOrderId: "desc-1", channel: "tpv" as const, paymentMethod: "efectivo" as const, lines: [{ itemId: "burger", qty: 1 }] };
+    await expect(s.createOrder(caja, { ...base, discountPercentBps: 1000 })).rejects.toThrow("motivo");
+    await expect(s.createOrder(caja, { ...base, clientOrderId: "desc-2", discountPercentBps: 2000, discountReason: "cliente" })).rejects.toThrow("PIN");
+    const order = await s.createOrder(caja, { ...base, clientOrderId: "desc-3", discountPercentBps: 2000, discountReason: "cliente habitual", approverPinHash: hashSecret("4444") });
+    expect(order.discount?.amountCents).toBe(179); expect(order.totalCents).toBe(716); expect(order.discount?.approvedBy).toBeTruthy();
+    expect((await s.audits(await user(s, "gerente-demo"))).some(a => a.type === "descuento")).toBe(true);
+  });
+  it("personal: cuadro, fichaje, pausa, estación y quién está", async () => {
+    const s = new MemoryStore(); const cocina = await user(s, "cocina-demo");
+    expect((await s.staff(cocina)).shifts.length).toBeGreaterThan(0);
+    await s.clock(cocina, { action: "entrada", station: "plancha" });
+    await s.clock(cocina, { action: "pausa", station: "plancha" });
+    const view = await s.staff(cocina);
+    expect(view.now.find(n => n.userId === "cocina-demo")).toMatchObject({ present: true, paused: true, station: "plancha" });
+    await expect(s.clock(cocina, { action: "entrada" })).rejects.toThrow("Ya estás dentro");
+  });
+  it("caja ciega: no enseña esperado hasta cerrar y arquea en céntimos", async () => {
+    const s = new MemoryStore(); const caja = await user(s, "caja-demo");
+    await s.openCash(caja, 5000);
+    await s.createOrder(caja, { clientOrderId: "caja-1", channel: "tpv", paymentMethod: "efectivo", lines: [{ itemId: "refresco", qty: 2 }] });
+    const openView = await s.cash(caja);
+    expect(openView.open).not.toHaveProperty("expectedCents");
+    const closed = await s.closeCash(caja, 5490);
+    expect(closed.expectedCents).toBe(5500); expect(closed.differenceCents).toBe(-10);
+  });
+  it("login: contraseña/PIN con hash y sesión firmada", async () => {
+    const s = new MemoryStore(); const gerente = await s.userByEmail("gerente@kantado.local");
+    expect(verifySecret("kantado123", gerente?.passwordHash)).toBe(true);
+    expect(verifySecret("mal", gerente?.passwordHash)).toBe(false);
+    expect(verifySecret("1111", (await user(s, "caja-demo")).pinHash)).toBe(true);
+    expect(readSession(makeSession("caja-demo"))).toBe("caja-demo");
+    expect(readSession(makeSession("caja-demo") + "x")).toBeNull();
+  });
+  it("cocina avanza y quiosco no puede avanzar; carta ES/EN", async () => {
+    const s = new MemoryStore(); const o = await s.createOrder(await user(s, "quiosco-demo"), input);
+    await expect(s.advance(await user(s, "quiosco-demo"), o.id)).rejects.toThrow("Sin permiso");
+    expect((await s.advance(await user(s, "cocina-demo"), o.id)).status).toBe("preparando");
+    expect((await s.menu(await user(s, "gerente-demo")))[0].name).toEqual({ es: "Hamburguesa KANTADO", en: "KANTADO burger" });
   });
 });
