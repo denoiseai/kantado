@@ -15,3 +15,4 @@ Reglas para quien trabaje en este repositorio, persona o IA.
 9. Tests antes de dar por hecho: carta, pedido, pago simulado, cocina, caja y fiscal. Decir qué se probó en local y qué falta ver en hardware real.
 10. CI dentro de lo gratuito. Sin presupuesto para minutos de pago.
 11. No prometer producción sin restaurante real probándolo, pago real certificado y fiscal validado.
+14. Ahora mismo todo se desarrolla y prueba en un solo ordenador, sin hardware aún. La arquitectura se prepara para nube/local y puentes Raspberry, sin bloquear el MVP por el hardware.
