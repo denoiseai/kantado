@@ -310,3 +310,4 @@
 - Cliente lleva su bandeja visible con caja etiquetada, patatas y bebida desde recogida a bebidas y mesa; grupo con bandejas según tamaño; al terminar lleva bandeja a cubos/devolución.
 - Montador TPV visible paso a paso en dispensador: etiqueta MONTANDO código n/total, se mueve por carriles, coge cajas etiquetadas/patatas, añade servilletas/salsas, llama código y entrega. Si TPV está ocupado en caja, sala polivalente monta; si no, cola del dispensador visible en panel.
 - Sala ampliada a 11 mesas de 2, 4 y 6 plazas con pasillos, reserva de la mesa más pequeña que cabe para el grupo, ocupación/limpieza por mesa y cámara general/auto más abierta sin tapar cocina/monitores.
+- Layout final cocina: cocina abierta visible desde sala con cristal bajo; almacén y cámara frigorífica/congelador al fondo final; proveedor entra por puerta trasera y reposición va por pasillo trasero a estaciones sin cruzar sala.

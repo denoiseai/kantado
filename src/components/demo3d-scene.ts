@@ -218,24 +218,27 @@ export function buildRestaurant(scene: THREE.Scene) {
     });
   });
 
-  // Almacén, nevera y congelador a la izquierda de cocina
-  box(root, [1.15, 2.25, 1.15], [-8.65, 1.13, -5.45], 0xdbeafe);
-  box(root, [0.08, 1.7, 0.9], [-8.03, 1.15, -5.45], 0x7dd3fc);
-  const fridgeSign = textSprite("NEVERA 3°C", 0.66, "#0369a1");
-  fridgeSign.position.set(-8.55, 2.55, -5.45); root.add(fridgeSign);
-  box(root, [1.15, 2.25, 1.15], [-8.65, 1.13, -4.05], 0xe0f2fe);
-  box(root, [0.08, 1.7, 0.9], [-8.03, 1.15, -4.05], 0x38bdf8);
+  // Cocina abierta a sala; almacén y cámara al fondo final, proveedor por detrás.
+  const openKitchenSign = textSprite("COCINA ABIERTA", 0.9, "#991b1b", "#ffffff");
+  openKitchenSign.position.set(-3.4, 3.15, -4.0); root.add(openKitchenSign);
+  box(root, [8.6, 0.08, 0.08], [-2.7, 1.72, -3.92], 0x7dd3fc); // cristal bajo, se ve cocinar
+  box(root, [1.15, 2.25, 1.0], [-8.65, 1.13, -5.7], 0xdbeafe);
+  box(root, [0.9, 1.7, 0.08], [-8.65, 1.15, -5.16], 0x7dd3fc);
+  const fridgeSign = textSprite("CÁMARA 3°C", 0.66, "#0369a1");
+  fridgeSign.position.set(-8.6, 2.55, -5.55); root.add(fridgeSign);
+  box(root, [1.15, 2.25, 1.0], [-7.35, 1.13, -5.7], 0xe0f2fe);
+  box(root, [0.9, 1.7, 0.08], [-7.35, 1.15, -5.16], 0x38bdf8);
   const freezerSign = textSprite("CONGELADOR -18°C", 0.72, "#075985");
-  freezerSign.position.set(-8.45, 2.55, -4.05); root.add(freezerSign);
+  freezerSign.position.set(-7.3, 2.55, -5.55); root.add(freezerSign);
   for (let shelf = 0; shelf < 3; shelf++) {
-    box(root, [0.72, 0.08, 1.65], [-8.72, 0.55 + shelf * 0.62, -2.45], 0x92400e);
-    for (let i = 0; i < 3; i++) box(root, [0.48, 0.42, 0.42], [-8.72, 0.82 + shelf * 0.62, -3.0 + i * 0.55], [0xd6a35c, 0xfacc15, 0x86efac][(shelf + i) % 3]);
+    box(root, [0.72, 0.08, 1.65], [-8.72, 0.55 + shelf * 0.62, -4.15], 0x92400e);
+    for (let i = 0; i < 3; i++) box(root, [0.48, 0.42, 0.42], [-8.72, 0.82 + shelf * 0.62, -4.7 + i * 0.55], [0xd6a35c, 0xfacc15, 0x86efac][(shelf + i) % 3]);
   }
-  const storeSign = textSprite("ALMACÉN", 0.78, "#92400e");
-  storeSign.position.set(-8.45, 2.55, -2.45); root.add(storeSign);
-  box(root, [0.12, 2.2, 1.05], [-9.28, 1.1, -1.15], 0x475569);
-  const serviceSign = textSprite("PROVEEDOR", 0.62, "#475569");
-  serviceSign.position.set(-8.75, 2.45, -1.15); root.add(serviceSign);
+  const storeSign = textSprite("ALMACÉN FONDO", 0.78, "#92400e");
+  storeSign.position.set(-8.45, 2.55, -4.15); root.add(storeSign);
+  box(root, [0.12, 2.2, 1.05], [-9.28, 1.1, -5.85], 0x475569);
+  const serviceSign = textSprite("PROVEEDOR · DETRÁS", 0.62, "#475569");
+  serviceSign.position.set(-8.7, 2.45, -5.85); root.add(serviceSign);
 
   // Salsas, servilletas e hielo junto a bebidas
   box(root, [1.25, 0.95, 0.62], [7.55, 0.48, 0.75], 0xffffff);

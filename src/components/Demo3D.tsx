@@ -155,7 +155,7 @@ export default function Demo3D() {
     trashSign.position.set(1.95, 1.62, 5.85); scene.add(trashSign);
     // Cajas del proveedor en almacén y cajones de ingredientes en estaciones
     const warehouseBoxes = Array.from({ length: 10 }, (_, i) => {
-      const crate = box(scene, [0.52, 0.42, 0.52], [-7.65 + (i % 2) * 0.62, 0.24 + Math.floor(i / 2) * 0.46, -1.55], [0xd6a35c, 0x86efac, 0xfacc15][i % 3]);
+      const crate = box(scene, [0.52, 0.42, 0.52], [-8.35 + (i % 2) * 0.62, 0.24 + Math.floor(i / 2) * 0.46, -4.15], [0xd6a35c, 0x86efac, 0xfacc15][i % 3]);
       crate.visible = i < 7; return crate;
     });
     const stationCrates = (["parrilla", "montaje", "fritos"] as DemoStation[]).map((station) => {
@@ -245,7 +245,7 @@ export default function Demo3D() {
     const { tableFood, tableDirtyProps } = createTableProps(scene);
     // Proveedor que entra por la puerta de servicio con cajas
     const supplier = makePerson(0x475569, true);
-    supplier.group.position.set(-9.7, 0, -1.15);
+    supplier.group.position.set(-9.7, 0, -5.85);
     supplier.carry.visible = true; supplier.carry.scale.set(1.35, 2.4, 1.2);
     setLabel(supplier.label, "Proveedor", "#475569");
     supplier.group.visible = false; scene.add(supplier.group);
@@ -639,9 +639,9 @@ export default function Demo3D() {
         supplierTimer -= dt;
         if (supplierState === "fuera" && (supplierTimer <= 0 || warehouseLow(supplies).length >= 3)) {
           supplierState = "entra"; supplier.group.visible = true;
-          supplier.group.position.set(-9.7, 0, -1.15);
-          supplierPath = [v(-7.7, -1.15), v(-7.7, -1.85)];
-          event = "Llega el proveedor por la puerta de servicio con cajas";
+          supplier.group.position.set(-9.7, 0, -5.85);
+          supplierPath = [v(-8.15, -5.85), v(-8.15, -4.7)];
+          event = "Llega el proveedor por detrás, directo a almacén/cámara del fondo";
         } else if (supplierState !== "fuera") {
           const target = supplierPath[0];
           if (target) {
@@ -663,7 +663,7 @@ export default function Demo3D() {
               const boxes = receiveSupplierDelivery(supplies);
               supplier.carry.visible = false;
               supplierState = "sale";
-              supplierPath = [v(-9.7, -1.15)];
+              supplierPath = [v(-8.15, -5.85), v(-9.7, -5.85)];
               supplierTimer = 2100;
               event = `Proveedor deja ${boxes} cajas en almacén/nevera/congelador y se va`;
             }
